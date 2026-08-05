@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { authApi } from '../api/client';
+import { getStorageItem, setStorageItem, removeStorageItem } from '../utils/storage';
 
 export interface AuthUser {
   id: string;
@@ -18,7 +19,7 @@ export function useAuth() {
   }, []);
 
   const checkAuth = () => {
-    const token = localStorage.getItem('access_token');
+    const token = getStorageItem('access_token');
     setIsAuthenticated(!!token);
     setLoading(false);
   };
@@ -28,11 +29,11 @@ export function useAuth() {
     console.log('Access token:', accessToken?.substring(0, 20) + '...');
     
     // Save to localStorage FIRST
-    localStorage.setItem('access_token', accessToken);
+    setStorageItem('access_token', accessToken);
     if (refreshToken) {
-      localStorage.setItem('refresh_token', refreshToken);
+      setStorageItem('refresh_token', refreshToken);
     } else {
-      localStorage.removeItem('refresh_token');
+      removeStorageItem('refresh_token');
     }
     console.log('Tokens saved to localStorage');
     
@@ -49,15 +50,15 @@ export function useAuth() {
   };
 
   const logout = async () => {
-    const refreshToken = localStorage.getItem('refresh_token') || undefined;
+    const refreshToken = getStorageItem('refresh_token') || undefined;
     try {
       await authApi.logout(refreshToken);
     } catch {
       // best-effort logout
     }
 
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+    removeStorageItem('access_token');
+    removeStorageItem('refresh_token');
     setIsAuthenticated(false);
     setUser(null);
   };

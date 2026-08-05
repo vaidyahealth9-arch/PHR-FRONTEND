@@ -56,3 +56,9 @@ coverage/
 # Misc
 *.pem
 .cache/
+
+# Security ignore
+.env.*
+firebase-key.json
+*.key.json
+service-account*.json

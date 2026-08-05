@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { recordsApi, limsApi } from '../api/client';
 import { useActiveProfile } from '../context/ProfileContext';
+import { downloadFile } from '../utils/download';
 
 interface Analyte {
   name: string;
@@ -89,12 +90,9 @@ export default function RecordView() {
           ? rawContentType[0]
           : 'application/octet-stream';
       const blob = new Blob([response.data], { type: contentType });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
       
       const contentDisposition = response.headers?.['content-disposition'];
-      let filename = `report_${id}`;
+      let filename = `report_${id}.pdf`;
       if (contentDisposition) {
         const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
         if (filenameMatch && filenameMatch[1]) {
@@ -102,11 +100,7 @@ export default function RecordView() {
         }
       }
       
-      a.download = filename;
-      document.body.appendChild(a); 
-      a.click();
-      window.URL.revokeObjectURL(url); 
-      document.body.removeChild(a);
+      await downloadFile(blob, filename);
     } catch {
       alert('Failed to download file');
     } finally {
@@ -124,14 +118,7 @@ export default function RecordView() {
       const realLimsId = parseInt(id) - LIMS_OFFSET;
       const response = await limsApi.downloadLinkedReportPdf(realLimsId, type, true, validActiveProfileId || undefined);
       const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `report-${realLimsId}-${type}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      window.URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      await downloadFile(blob, `report-${realLimsId}-${type}.pdf`);
     } catch {
       alert('Failed to download PDF. The report may not be generated yet.');
     } finally {

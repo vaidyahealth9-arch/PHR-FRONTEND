@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useProfiles } from '../hooks/useApi';
+import { getStorageItem, setStorageItem, removeStorageItem } from '../utils/storage';
 
 export interface AppProfile {
   id: string;
@@ -27,14 +28,14 @@ const STORAGE_KEY = 'active_profile_id';
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
   const isPublicAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
-  const hasToken = Boolean(localStorage.getItem('access_token'));
+  const hasToken = Boolean(getStorageItem('access_token'));
   const shouldLoadProfiles = hasToken && !isPublicAuthRoute;
 
   const { data, isLoading } = useProfiles(shouldLoadProfiles);
   const profiles: AppProfile[] = data || [];
 
   const [activeProfileId, setActiveProfileIdState] = useState<string | null>(
-    localStorage.getItem(STORAGE_KEY)
+    getStorageItem(STORAGE_KEY)
   );
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     }
 
     setActiveProfileIdState(null);
-    localStorage.removeItem(STORAGE_KEY);
+    removeStorageItem(STORAGE_KEY);
   }, [shouldLoadProfiles]);
 
   useEffect(() => {
@@ -53,7 +54,7 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
 
     if (!profiles.length) {
       setActiveProfileIdState(null);
-      localStorage.removeItem(STORAGE_KEY);
+      removeStorageItem(STORAGE_KEY);
       return;
     }
 
@@ -65,12 +66,12 @@ export function ProfileProvider({ children }: { children: ReactNode }) {
     const primary = profiles.find((p) => p.is_primary);
     const next = primary?.id ?? profiles[0].id;
     setActiveProfileIdState(next);
-    localStorage.setItem(STORAGE_KEY, next);
+    setStorageItem(STORAGE_KEY, next);
   }, [profiles, activeProfileId, isLoading]);
 
   const setActiveProfileId = (profileId: string) => {
     setActiveProfileIdState(profileId);
-    localStorage.setItem(STORAGE_KEY, profileId);
+    setStorageItem(STORAGE_KEY, profileId);
   };
 
   const activeProfile = useMemo(

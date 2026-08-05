@@ -52,14 +52,23 @@ window.addEventListener('storage', (event) => {
 
 window.addEventListener(SETTINGS_CHANGED_EVENT, syncTheme);
 
-ReactDOM.createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <QueryClientProvider client={queryClient}>
-        <ProfileProvider>
-          <App />
-        </ProfileProvider>
-      </QueryClientProvider>
-    </BrowserRouter>
-  </React.StrictMode>
-);
+import { initStorage } from './utils/storage';
+
+const startApp = async () => {
+  await initStorage();
+  
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <QueryClientProvider client={queryClient}>
+          <ProfileProvider>
+            <App />
+          </ProfileProvider>
+        </QueryClientProvider>
+      </BrowserRouter>
+    </React.StrictMode>
+  );
+};
+
+void startApp();
+

@@ -97,7 +97,7 @@ export default function TrendReportPdf({ tests, patientName }: TrendReportPdfPro
                 <Activity className="w-8 h-8 text-white" strokeWidth={3} />
               </div>
               <div>
-                <h1 className="text-4xl font-black tracking-tighter leading-none">VAIDYA PHR</h1>
+                <h1 className="text-4xl font-black tracking-tighter leading-none">VAIDYAONE</h1>
                 <p className="text-sm font-bold text-primary-600 uppercase tracking-[0.3em] mt-1">Health Intelligence Platform</p>
               </div>
             </div>

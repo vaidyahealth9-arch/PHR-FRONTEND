@@ -1,3 +1,5 @@
+import { getStorageItem, setStorageItem } from './storage';
+
 export const SETTINGS_STORAGE_KEY = 'phr_settings_v1';
 export const SETTINGS_CHANGED_EVENT = 'phr-settings-changed';
 
@@ -16,7 +18,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
 };
 
 export const loadAppSettings = (): AppSettings => {
-  const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+  const raw = getStorageItem(SETTINGS_STORAGE_KEY);
   if (!raw) return DEFAULT_SETTINGS;
 
   try {
@@ -28,7 +30,7 @@ export const loadAppSettings = (): AppSettings => {
 };
 
 export const saveAppSettings = (next: AppSettings) => {
-  localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
+  setStorageItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
   window.dispatchEvent(new CustomEvent(SETTINGS_CHANGED_EVENT, { detail: next }));
 };
 

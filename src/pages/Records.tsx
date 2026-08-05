@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { authApi, limsApi } from '../api/client';
 import { useProfiles, useRecords } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
+import { downloadFile } from '../utils/download';
 
 const LIMS_RECORD_ID_OFFSET = 2_000_000_000;
 
@@ -80,14 +81,7 @@ export default function Records() {
       setOpeningType(type);
       const response = await limsApi.downloadLinkedReportPdf(realLimsId, type, true, validActiveProfileId || undefined);
       const blob = new Blob([response.data], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `report-${realLimsId}-${type}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      URL.revokeObjectURL(url);
-      document.body.removeChild(a);
+      await downloadFile(blob, `report-${realLimsId}-${type}.pdf`);
     } catch {
       alert('PDF not available yet. Please try again shortly.');
     } finally {

@@ -6,6 +6,8 @@ import { useActiveProfile } from '../context/ProfileContext';
 import { Spinner } from '../components/Loading';
 import { useEffect, useMemo, useState } from 'react';
 import { authApi, limsApi } from '../api/client';
+import { getStorageItem } from '../utils/storage';
+
 
 // Simple JWT decoder
 function decodeJWT(token: string) {
@@ -59,7 +61,7 @@ export default function Dashboard() {
         // fallback to token decode below
       }
 
-      const token = localStorage.getItem('access_token');
+      const token = getStorageItem('access_token');
       if (!token) {
         return;
       }

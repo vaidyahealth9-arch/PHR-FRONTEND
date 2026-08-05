@@ -106,6 +106,32 @@ export default function Layout() {
   }, []);
 
   useEffect(() => {
+    let backButtonListener: any;
+    
+    const setupBackButton = async () => {
+      const { Capacitor } = await import('@capacitor/core');
+      if (!Capacitor.isNativePlatform()) return;
+      
+      const { App } = await import('@capacitor/app');
+      backButtonListener = await App.addListener('backButton', (data) => {
+        if (data.canGoBack) {
+          window.history.back();
+        } else {
+          App.exitApp();
+        }
+      });
+    };
+    
+    setupBackButton();
+    
+    return () => {
+      if (backButtonListener) {
+        backButtonListener.remove();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     if (location.pathname === '/notifications') {
       markNotificationsSeenNow();
       setLastSeenAt(getNotificationsLastSeenAt());
@@ -135,7 +161,7 @@ export default function Layout() {
         <Link to="/" className="flex items-center gap-2 min-w-0 active:scale-95 transition-all">
           <img src="/logo.png" alt="Vaidya" className="w-10 h-10 object-contain" />
           <div className="flex flex-col min-w-0">
-            <span className="text-base sm:text-lg font-lexend font-black text-slate-900 tracking-tighter truncate">VAIDYA</span>
+            <span className="text-base sm:text-lg font-lexend font-black text-slate-900 tracking-tighter truncate">VaidyaOne</span>
             <span className="hidden min-[401px]:block text-[10px] font-medium text-slate-500 truncate">Personal Health Record</span>
           </div>
         </Link>

@@ -12,6 +12,7 @@ import {
   User,
 } from 'lucide-react';
 import { authApi } from '../api/client';
+import { getStorageItem, removeStorageItem } from '../utils/storage';
 import {
   DEFAULT_SETTINGS,
   type AppSettings,
@@ -159,13 +160,13 @@ export default function Settings() {
 
     setIsSaving(true);
     try {
-      const refreshToken = localStorage.getItem('refresh_token') || undefined;
+      const refreshToken = getStorageItem('refresh_token') || undefined;
       await authApi.logout(refreshToken);
     } catch {
       // Proceed with local logout even if server logout fails.
     } finally {
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
+      removeStorageItem('access_token');
+      removeStorageItem('refresh_token');
       setIsSaving(false);
       navigate('/login', { replace: true });
     }
@@ -262,7 +263,7 @@ export default function Settings() {
           icon={HelpCircle}
           label="Help and Support"
           description="Contact support team directly over email"
-          href="mailto:support@vaidya.health?subject=Vaidya%20PHR%20Support"
+          href="mailto:support@vaidya.health?subject=VaidyaOne%20Support"
         />
       </section>
 
@@ -276,7 +277,7 @@ export default function Settings() {
       </button>
 
       <div className="text-center">
-        <p className="text-xs text-slate-400">Vaidya PHR Suite v{appVersion}</p>
+        <p className="text-xs text-slate-400">VaidyaOne Suite v{appVersion}</p>
       </div>
     </div>
   );
