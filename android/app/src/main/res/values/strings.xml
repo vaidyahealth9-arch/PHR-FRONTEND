@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VaidyaOne</string>
+    <string name="title_activity_main">VaidyaOne</string>
+    <string name="package_name">com.vaidyaone.app</string>
+    <string name="custom_url_scheme">com.vaidyaone.app</string>
+</resources>

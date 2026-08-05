@@ -4,6 +4,8 @@ import { useAuth } from "../hooks/useAuth";
 import { Input } from "../components/Input";
 import { Button } from "../components/Button";
 import { ArrowLeft, AlertCircle, Shield, Users, MapPin } from "lucide-react";
+import { TermsModal } from "../components/TermsModal";
+import { PrivacyModal } from "../components/PrivacyModal";
 
 const INDIAN_STATES_AND_UTS = [
   "Andhra Pradesh",
@@ -57,6 +59,9 @@ export function Signup() {
   const [postalCode, setPostalCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const [showTerms, setShowTerms] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const navigate = useNavigate();
   const { signup } = useAuth();
 
@@ -120,11 +125,13 @@ export function Signup() {
       </div>
 
       <div className="auth-shell min-w-0">
-        <div className="auth-brand-sticky sticky top-3 z-20 glass-panel rounded-3xl p-4 flex flex-col items-center justify-center">
-          <img src="/logo.png" alt="Vaidya" className="w-14 h-14 object-contain drop-shadow-[0_3px_8px_rgba(15,23,42,0.18)]" />
-          <div className="flex flex-col items-center mt-1.5 text-center">
-            <span className="text-base font-lexend font-black text-slate-900 tracking-tight leading-none">VAIDYA</span>
-            <span className="text-[10px] font-bold text-slate-500 leading-none mt-1">Personal Health Record</span>
+        <div className="auth-brand-sticky sticky top-3 z-20 glass-panel rounded-2xl px-3 sm:px-4 py-2.5 sm:py-3 flex items-center justify-center">
+          <div className="flex items-center gap-2 min-w-0">
+            <img src="/logo.png" alt="Vaidya" className="w-14 h-14 sm:w-16 sm:h-16 object-contain drop-shadow-[0_3px_8px_rgba(15,23,42,0.18)]" />
+            <div className="flex flex-col min-w-0">
+              <span className="text-base font-lexend font-black text-slate-900 tracking-tight leading-none truncate">VaidyaOne</span>
+              <span className="text-[9px] font-medium text-slate-500 leading-none mt-1 truncate">Personal Health Record</span>
+            </div>
           </div>
         </div>
 
@@ -206,7 +213,40 @@ export function Signup() {
                 </div>
               </section>
 
-              <Button type="submit" className="w-full btn-primary-clinical rounded-xl py-3.5 text-sm normal-case tracking-normal" size="md" isLoading={loading}>
+              <div className="space-y-3 p-3.5 bg-slate-50 border border-slate-200 rounded-2xl">
+                <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                  By checking this box, you confirm that you have read, understood, and agree to the{" "}
+                  <button
+                    type="button"
+                    onClick={() => setShowTerms(true)}
+                    className="text-primary-700 hover:text-primary-800 font-bold underline focus:outline-none"
+                  >
+                    Terms & Conditions
+                  </button>{" "}
+                  and{" "}
+                  <button
+                    type="button"
+                    onClick={() => setShowPrivacy(true)}
+                    className="text-success-700 hover:text-success-800 font-bold underline focus:outline-none"
+                  >
+                    Privacy Policy
+                  </button>{" "}
+                  of VaidyaOne.
+                </p>
+                <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={agreed}
+                    onChange={(e) => setAgreed(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-500"
+                  />
+                  <span className="text-[11px] font-semibold text-slate-700">
+                    I agree to the Terms of Service and Privacy Policy
+                  </span>
+                </label>
+              </div>
+
+              <Button type="submit" className="w-full btn-primary-clinical rounded-xl py-3.5 text-sm normal-case tracking-normal" size="md" isLoading={loading} disabled={!agreed}>
                 Create Account
               </Button>
             </form>
@@ -221,13 +261,12 @@ export function Signup() {
               <ArrowLeft className="w-4 h-4" />
               Sign in instead
             </Link>
-
-            <p className="text-xs text-center text-neutral-500 leading-5 pb-1">
-              By signing up, you agree to our Terms of Service and Privacy Policy.
-            </p>
           </div>
         </div>
       </div>
+      
+      {showTerms && <TermsModal onClose={() => setShowTerms(false)} />}
+      {showPrivacy && <PrivacyModal onClose={() => setShowPrivacy(false)} />}
     </div>
   );
 }

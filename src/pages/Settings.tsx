@@ -12,8 +12,7 @@ import {
   MessageSquare,
 } from 'lucide-react';
 import { authApi } from '../api/client';
-import BackButton from '../components/BackButton';
-
+import { getStorageItem, removeStorageItem } from '../utils/storage';
 import {
   DEFAULT_SETTINGS,
   type AppSettings,
@@ -168,18 +167,13 @@ export default function Settings() {
 
     setIsSaving(true);
     try {
-      const refreshToken =
-        localStorage.getItem('refresh_token') ??
-        sessionStorage.getItem('refresh_token') ??
-        undefined;
+      const refreshToken = getStorageItem('refresh_token') || undefined;
       await authApi.logout(refreshToken);
     } catch {
       // Proceed with local logout even if server logout fails.
     } finally {
-      ['access_token', 'refresh_token', 'phr_token_expiry'].forEach((k) => {
-        localStorage.removeItem(k);
-        sessionStorage.removeItem(k);
-      });
+      removeStorageItem('access_token');
+      removeStorageItem('refresh_token');
       setIsSaving(false);
       navigate('/login', { replace: true });
     }
@@ -208,20 +202,71 @@ export default function Settings() {
         </div>
       )}
 
-      {/* Account */}
-      <section className="space-y-1.5">
-        <p className="section-label">Account</p>
-        <ActionRow
-          icon={User}
-          label="Manage Profile"
-          description="Update personal and family member details"
-          onClick={() => navigate('/profile')}
-        />
-        <ActionRow
-          icon={Bell}
-          label="Notification History"
-          description="Review recent alerts and activity"
-          onClick={() => navigate('/notifications')}
+      <section className="space-y-3">
+        <h3 className="text-xs font-semibold text-slate-600">Account</h3>
+        <div className="space-y-3">
+          <ActionRow
+            icon={User}
+            label="Manage profile"
+            description="Update personal and family member details"
+            onClick={() => navigate('/profile')}
+          />
+          <ActionRow
+            icon={Bell}
+            label="Notification history"
+            description="Review recent alerts and updates"
+            onClick={() => navigate('/notifications')}
+          />
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-xs font-semibold text-slate-600">Security and Privacy</h3>
+        <div className="space-y-3">
+          <ToggleRow
+            icon={Shield}
+            label="Anonymous usage analytics"
+            description="Share app performance data to improve reliability"
+            value={settings.analyticsSharing}
+            onChange={(v) => updateSetting('analyticsSharing', v)}
+          />
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-xs font-semibold text-slate-600">Preferences</h3>
+        <div className="space-y-3">
+          <ToggleRow
+            icon={Bell}
+            label="Push notifications"
+            description="Lab updates, report availability and reminders"
+            value={settings.pushNotifications}
+            onChange={(v) => updateSetting('pushNotifications', v)}
+          />
+          <ToggleRow
+            icon={Smartphone}
+            label="SMS alerts"
+            description="Critical updates over SMS to your registered number"
+            value={settings.smsAlerts}
+            onChange={(v) => updateSetting('smsAlerts', v)}
+          />
+          <ToggleRow
+            icon={Moon}
+            label="Dark mode"
+            description="Use a darker color theme (coming in next release)"
+            value={settings.darkMode}
+            onChange={(v) => updateSetting('darkMode', v)}
+          />
+        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h3 className="text-xs font-semibold text-slate-600">Support</h3>
+        <ExternalActionRow
+          icon={HelpCircle}
+          label="Help and Support"
+          description="Contact support team directly over email"
+          href="mailto:support@vaidya.health?subject=VaidyaOne%20Support"
         />
       </section>
 
@@ -290,8 +335,8 @@ export default function Settings() {
         {isSaving ? 'Logging out...' : 'Log out'}
       </button>
 
-      <div className="text-center pb-2">
-        <p className="text-[10px] text-slate-400">Vaidya PHR Suite v{appVersion}</p>
+      <div className="text-center">
+        <p className="text-xs text-slate-400">VaidyaOne Suite v{appVersion}</p>
       </div>
     </div>
   );

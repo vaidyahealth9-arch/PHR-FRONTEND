@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { authApi } from '../api/client';
+import { getStorageItem, setStorageItem, removeStorageItem } from '../utils/storage';
 
 const TOKEN_KEY = 'access_token';
 const REFRESH_KEY = 'refresh_token';
@@ -36,44 +37,21 @@ export function useAuth() {
   }, []);
 
   const checkAuth = () => {
-    const token = readToken(TOKEN_KEY);
-    if (!token) {
-      setIsAuthenticated(false);
-      setLoading(false);
-      return;
-    }
-
-    // Validate expiry if set (only present for "Remember me" sessions)
-    const expiry = localStorage.getItem(EXPIRY_KEY);
-    if (expiry) {
-      const expiryMs = Number(expiry);
-      if (Number.isFinite(expiryMs) && Date.now() > expiryMs) {
-        // Session expired — auto logout
-        clearTokens();
-        setIsAuthenticated(false);
-        setLoading(false);
-        return;
-      }
-    }
-
-    setIsAuthenticated(true);
+    const token = getStorageItem('access_token');
+    setIsAuthenticated(!!token);
     setLoading(false);
   };
 
-  /**
-   * Persist tokens after a successful login.
-   * @param accessToken  JWT access token
-   * @param refreshToken JWT refresh token
-   * @param rememberDays 30 | 90 for "Remember me", undefined for session-only
-   */
-  const login = (accessToken: string, refreshToken: string, rememberDays?: number) => {
-    const storage = rememberDays ? localStorage : sessionStorage;
-
-    clearTokens(); // clean the other storage first
-
-    storage.setItem(TOKEN_KEY, accessToken);
+  const login = (accessToken: string, refreshToken: string) => {
+    console.log('useAuth.login called with tokens');
+    console.log('Access token:', accessToken?.substring(0, 20) + '...');
+    
+    // Save to localStorage FIRST
+    setStorageItem('access_token', accessToken);
     if (refreshToken) {
-      storage.setItem(REFRESH_KEY, refreshToken);
+      setStorageItem('refresh_token', refreshToken);
+    } else {
+      removeStorageItem('refresh_token');
     }
 
     if (rememberDays) {
@@ -90,14 +68,15 @@ export function useAuth() {
   };
 
   const logout = async () => {
-    const refreshToken = readToken(REFRESH_KEY) || undefined;
+    const refreshToken = getStorageItem('refresh_token') || undefined;
     try {
       await authApi.logout(refreshToken);
     } catch {
       // best-effort logout
     }
 
-    clearTokens();
+    removeStorageItem('access_token');
+    removeStorageItem('refresh_token');
     setIsAuthenticated(false);
     setUser(null);
   };
