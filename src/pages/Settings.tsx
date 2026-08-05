@@ -20,6 +20,7 @@ import {
   loadAppSettings,
   saveAppSettings,
 } from '../utils/settings';
+import BackButton from '../components/BackButton';
 
 interface UserProfile {
   full_name?: string | null;

@@ -9,6 +9,9 @@ import { authApi, limsApi } from '../api/client';
 import { useProfiles, useRecords } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
 import { downloadFile } from '../utils/download';
+import PageHeader from '../components/PageHeader';
+import ProfileSwitcher from '../components/ProfileSwitcher';
+import EmptyState from '../components/EmptyState';
 
 const LIMS_RECORD_ID_OFFSET = 2_000_000_000;
 

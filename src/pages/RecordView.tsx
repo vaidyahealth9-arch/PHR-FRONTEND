@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Download, 
   Loader2, 
@@ -12,8 +13,10 @@ import {
   X
 } from 'lucide-react';
 import { recordsApi, limsApi } from '../api/client';
+import { useDeleteRecord } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
 import { downloadFile } from '../utils/download';
+import BackButton from '../components/BackButton';
 
 interface Analyte {
   name: string;

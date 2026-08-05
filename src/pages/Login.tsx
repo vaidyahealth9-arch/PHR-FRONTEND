@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { authApi } from '../api/client';
-import { Phone, ArrowRight, CheckCircle, AlertCircle, Lock } from 'lucide-react';
+import { Phone, ArrowRight, CheckCircle, AlertCircle, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
 import { TermsModal } from '../components/TermsModal';
 import { PrivacyModal } from '../components/PrivacyModal';
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
@@ -22,8 +22,15 @@ export default function Login() {
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+  const [rememberMe, setRememberMe] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const autoOtpSentRef = useRef(false);
   const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || loading) return;
+    await handleSendOtpHelper(phoneNumber);
+  };
 
   const signupState = location.state as
     | {
@@ -104,6 +111,17 @@ export default function Login() {
           }
         } as any);
         setStep('otp');
+        setResendCooldown(30);
+        if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+        cooldownTimerRef.current = setInterval(() => {
+          setResendCooldown((prev) => {
+            if (prev <= 1) {
+              if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+              return 0;
+            }
+            return prev - 1;
+          });
+        }, 1000);
         return;
       }
         
@@ -113,6 +131,17 @@ export default function Login() {
       
       setConfirmationResult(confirmation);
       setStep('otp');
+      setResendCooldown(30);
+      if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+      cooldownTimerRef.current = setInterval(() => {
+        setResendCooldown((prev) => {
+          if (prev <= 1) {
+            if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
     } catch (err: any) {
       console.error("Firebase Auth send OTP failed:", err);
       const errMsg = err.code === 'auth/invalid-phone-number' 
@@ -362,7 +391,7 @@ export default function Login() {
                         className="sr-only"
                       />
                       <div
-                        onClick={() => setRememberMe((v) => !v)}
+                        onClick={() => setRememberMe((v: boolean) => !v)}
                         className={`w-4 h-4 rounded flex items-center justify-center border transition-all duration-200 cursor-pointer ${
                           rememberMe
                             ? 'bg-primary-700 border-primary-700'
