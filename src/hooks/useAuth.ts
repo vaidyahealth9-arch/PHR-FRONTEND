@@ -42,7 +42,7 @@ export function useAuth() {
     setLoading(false);
   };
 
-  const login = (accessToken: string, refreshToken: string) => {
+  const login = (accessToken: string, refreshToken: string, rememberDays?: number) => {
     console.log('useAuth.login called with tokens');
     console.log('Access token:', accessToken?.substring(0, 20) + '...');
     

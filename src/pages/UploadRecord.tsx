@@ -10,6 +10,8 @@ import {
   User
 } from 'lucide-react';
 import { useConfirmOCR, useExtractOCR, useProfiles, useUploadRecord } from '../hooks/useApi';
+import { useActiveProfile } from '../context/ProfileContext';
+import BackButton from '../components/BackButton';
 import { getStorageItem } from '../utils/storage';
 
 export default function UploadRecord() {
@@ -77,9 +79,9 @@ export default function UploadRecord() {
   const [analytes, setAnalytes] = useState<any[]>([]);
 
   useEffect(() => {
-    if (!profiles || profiles.length === 0 || formData.profile_id) return;
+    if (!profilesList || profilesList.length === 0 || formData.profile_id) return;
     const storedActiveProfileId = getStorageItem('active_profile_id');
-    const nextProfileId = storedActiveProfileId || String(profiles[0].id);
+    const nextProfileId = storedActiveProfileId || String(profilesList[0].id);
     setFormData((prev) => ({ ...prev, profile_id: nextProfileId }));
   }, [profilesList, formData.profile_id, activeProfileId]);
 
