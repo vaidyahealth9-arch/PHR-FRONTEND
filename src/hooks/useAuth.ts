@@ -2,6 +2,24 @@ import { useState, useEffect } from 'react';
 import { authApi } from '../api/client';
 import { getStorageItem, setStorageItem, removeStorageItem } from '../utils/storage';
 
+const TOKEN_KEY = 'access_token';
+const REFRESH_KEY = 'refresh_token';
+const EXPIRY_KEY = 'phr_token_expiry';
+
+/** Read a token from localStorage or sessionStorage (localStorage takes priority). */
+function readToken(key: string): string | null {
+  return localStorage.getItem(key) ?? sessionStorage.getItem(key);
+}
+
+/** Clear all auth tokens from both storages. */
+function clearTokens() {
+  [localStorage, sessionStorage].forEach((store) => {
+    store.removeItem(TOKEN_KEY);
+    store.removeItem(REFRESH_KEY);
+    store.removeItem(EXPIRY_KEY);
+  });
+}
+
 export interface AuthUser {
   id: string;
   email?: string;
@@ -35,13 +53,13 @@ export function useAuth() {
     } else {
       removeStorageItem('refresh_token');
     }
-    console.log('Tokens saved to localStorage');
-    
-    // Then update state - this should trigger immediately
+
+    if (rememberDays) {
+      const expiryMs = Date.now() + rememberDays * 24 * 60 * 60 * 1000;
+      localStorage.setItem(EXPIRY_KEY, String(expiryMs));
+    }
+
     setIsAuthenticated(true);
-    console.log('isAuthenticated set to true');
-    
-    // Force a re-check to ensure state is synced
     checkAuth();
   };
 
