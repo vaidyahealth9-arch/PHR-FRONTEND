@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { authApi } from '../api/client';
 import { getStorageItem, setStorageItem, removeStorageItem } from '../utils/storage';
 
@@ -15,6 +16,7 @@ export function useAuth() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     checkAuth();
@@ -63,6 +65,7 @@ export function useAuth() {
     removeStorageItem('refresh_token');
     setIsAuthenticated(false);
     setUser(null);
+    queryClient.clear();
   };
 
   return {
