@@ -1,13 +1,29 @@
-import axios from 'axios';
+import axiosLib from 'axios';
 import MockAdapter from 'axios-mock-adapter';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useAuth } from './useAuth';
+import React from 'react';
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: false,
+    },
+  },
+});
+
+const wrapper = ({ children }: { children: React.ReactNode }) => (
+  <QueryClientProvider client={queryClient}>
+    {children}
+  </QueryClientProvider>
+);
 
 describe('useAuth', () => {
   let axiosMock: MockAdapter;
 
   beforeEach(() => {
-    axiosMock = new MockAdapter(axios);
+    axiosMock = new MockAdapter(axiosLib);
     axiosMock.onPost('http://localhost:8000/api/v1/auth/logout').reply(200, { message: 'Logged out' });
   });
 
@@ -18,7 +34,7 @@ describe('useAuth', () => {
   it('marks authenticated when access token exists', async () => {
     localStorage.setItem('access_token', 'token-abc');
 
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper });
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
@@ -28,7 +44,7 @@ describe('useAuth', () => {
   });
 
   it('login stores tokens and logout clears them', async () => {
-    const { result } = renderHook(() => useAuth());
+    const { result } = renderHook(() => useAuth(), { wrapper });
 
     await waitFor(() => {
       expect(result.current.loading).toBe(false);
