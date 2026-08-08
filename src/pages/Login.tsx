@@ -122,7 +122,7 @@ export default function Login() {
         !firebaseAuth
       );
 
-      if (useMockAuth || phone === '9800122899' || phone === '1231231231') {
+      if (useMockAuth || (import.meta.env.DEV && (phone === '9800122899' || phone === '1231231231'))) {
         console.log("Using local mock verification flow for test number.");
         setConfirmationResult({
           verificationId: 'mock-verification-id',
