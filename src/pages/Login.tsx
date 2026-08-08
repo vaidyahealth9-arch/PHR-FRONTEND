@@ -5,6 +5,7 @@ import { authApi } from '../api/client';
 import { Phone, ArrowRight, CheckCircle, AlertCircle, Lock, RefreshCw, ShieldCheck } from 'lucide-react';
 import { TermsModal } from '../components/TermsModal';
 import { PrivacyModal } from '../components/PrivacyModal';
+
 import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from 'firebase/auth';
 import { auth as firebaseAuth } from '../utils/firebase';
 
@@ -13,23 +14,80 @@ export default function Login() {
   const location = useLocation();
   const { login } = useAuth();
   const isOtpRoute = location.pathname === '/otp';
+  const [authMode, setAuthMode] = useState<'otp' | 'password'>('otp');
   const [step, setStep] = useState<'phone' | 'otp'>(isOtpRoute ? 'otp' : 'phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [passwordIdentifier, setPasswordIdentifier] = useState('');
+  const [password, setPassword] = useState('');
   const [otp, setOtp] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
   const [rememberMe, setRememberMe] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
+
   const autoOtpSentRef = useRef(false);
   const cooldownTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const setupRecaptcha = async () => {
+    if ((window as any).recaptchaVerifier) {
+      try {
+        (window as any).recaptchaVerifier.clear();
+      } catch (e) {}
+      (window as any).recaptchaVerifier = null;
+    }
+    const container = document.getElementById('recaptcha-container');
+    if (container) {
+      container.innerHTML = '';
+    }
+    const verifier = new RecaptchaVerifier(firebaseAuth, 'recaptcha-container', {
+      size: 'invisible',
+      callback: () => {
+        // reCAPTCHA solved
+      },
+      'expired-callback': () => {
+        try { verifier.clear(); } catch (e) {}
+        (window as any).recaptchaVerifier = null;
+      }
+    });
+    await verifier.render();
+    (window as any).recaptchaVerifier = verifier;
+    return verifier;
+  };
+
+  useEffect(() => {
+    return () => {
+      if ((window as any).recaptchaVerifier) {
+        try {
+          (window as any).recaptchaVerifier.clear();
+        } catch (e) {}
+        (window as any).recaptchaVerifier = null;
+      }
+    };
+  }, []);
 
   const handleResendOtp = async () => {
     if (resendCooldown > 0 || loading) return;
     await handleSendOtpHelper(phoneNumber);
+  };
+
+  const handlePasswordLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    try {
+      const response = await authApi.passwordLogin(passwordIdentifier, password);
+      login(response.data.access_token, response.data.refresh_token);
+      navigate('/');
+    } catch (err: any) {
+      console.error("Password login error:", err);
+      setError(extractErrorMessage(err, "Invalid mobile number/email or password. Please try again."));
+    } finally {
+      setLoading(false);
+    }
   };
 
   const signupState = location.state as
@@ -44,45 +102,14 @@ export default function Login() {
     return err?.response?.data?.error?.message || err?.response?.data?.detail || fallback;
   };
 
-  const setupRecaptcha = () => {
-    if ((window as any).recaptchaVerifier) {
-      return (window as any).recaptchaVerifier;
-    }
-    const verifier = new RecaptchaVerifier(firebaseAuth, 'recaptcha-container', {
-      size: 'invisible',
-      callback: () => {
-        // reCAPTCHA solved
-      },
-      'expired-callback': () => {
-        verifier.clear();
-        (window as any).recaptchaVerifier = null;
-      }
-    });
-    (window as any).recaptchaVerifier = verifier;
-    return verifier;
-  };
-
-  useEffect(() => {
-    return () => {
-      if ((window as any).recaptchaVerifier) {
-        try {
-          (window as any).recaptchaVerifier.clear();
-        } catch (e) {
-          // ignore
-        }
-        (window as any).recaptchaVerifier = null;
-      }
-    };
-  }, []);
-
   const handleSendOtpHelper = async (phone: string) => {
     setError('');
     setLoading(true);
     try {
-      // 1. Check if user exists in local database
+      // 1. Send OTP via backend
       await authApi.sendOtp(phone);
       
-      // 2. Format phone number with country code (e.g. +91)
+      // 2. Format phone number with country code (+91)
       const digits = phone.replace(/\D/g, '');
       const formattedPhone = digits.startsWith('91') && digits.length > 10
         ? `+${digits}`
@@ -96,7 +123,7 @@ export default function Login() {
       );
 
       if (useMockAuth || phone === '9800122899' || phone === '1231231231') {
-        console.log("Bypassing Firebase Auth. Using local mock verification flow.");
+        console.log("Using local mock verification flow for test number.");
         setConfirmationResult({
           verificationId: 'mock-verification-id',
           confirm: async (code: string) => {
@@ -110,26 +137,18 @@ export default function Login() {
             } as any;
           }
         } as any);
-        setStep('otp');
-        setResendCooldown(30);
-        if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
-        cooldownTimerRef.current = setInterval(() => {
-          setResendCooldown((prev) => {
-            if (prev <= 1) {
-              if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
-              return 0;
-            }
-            return prev - 1;
-          });
-        }, 1000);
-        return;
+      } else {
+        // Try Firebase Client SMS first; if rate-limited (too-many-requests), seamlessly fallback to backend OTP
+        try {
+          const verifier = await setupRecaptcha();
+          const confirmation = await signInWithPhoneNumber(firebaseAuth, formattedPhone, verifier);
+          setConfirmationResult(confirmation);
+        } catch (fbErr: any) {
+          console.warn("Firebase Client SMS rate-limited/unavailable. Seamlessly using backend direct OTP verification:", fbErr);
+          setConfirmationResult(null);
+        }
       }
-        
-      // 3. Setup ReCAPTCHA and sign in
-      const verifier = setupRecaptcha();
-      const confirmation = await signInWithPhoneNumber(firebaseAuth, formattedPhone, verifier);
       
-      setConfirmationResult(confirmation);
       setStep('otp');
       setResendCooldown(30);
       if (cooldownTimerRef.current) clearInterval(cooldownTimerRef.current);
@@ -143,14 +162,8 @@ export default function Login() {
         });
       }, 1000);
     } catch (err: any) {
-      console.error("Firebase Auth send OTP failed:", err);
-      const errMsg = err.code === 'auth/invalid-phone-number' 
-        ? 'Invalid phone number format.' 
-        : err.code === 'auth/too-many-requests'
-        ? 'Too many OTP requests. Please try again later.'
-        : extractErrorMessage(err, 'Failed to send OTP. Please check your phone number.');
-      setError(errMsg);
-      // Reset ReCAPTCHA
+      console.error("Send OTP failed:", err);
+      setError(extractErrorMessage(err, 'Failed to send OTP. Please check your phone number.'));
       if ((window as any).recaptchaVerifier) {
         try { (window as any).recaptchaVerifier.clear(); } catch (e) {}
         (window as any).recaptchaVerifier = null;
@@ -160,13 +173,13 @@ export default function Login() {
     }
   };
 
+
   useEffect(() => {
     if (!signupState?.phoneNumber) {
       return;
     }
 
     setPhoneNumber(signupState.phoneNumber);
-    setStep('otp');
     setError('');
 
     if (!signupState.autoSendOtp || autoOtpSentRef.current) {
@@ -192,22 +205,27 @@ export default function Login() {
     setError('');
     setLoading(true);
 
-    if (!confirmationResult) {
-      setError('Verification session not found. Please request a new OTP.');
-      setLoading(false);
-      return;
-    }
-
     try {
-      // 1. Verify code on Firebase
-      const userCredential = await confirmationResult.confirm(otp);
-      
-      // 2. Exchange Firebase token for local JWT
-      const idToken = await userCredential.user.getIdToken();
-      const response = await authApi.verifyFirebaseToken(idToken);
-      
-      login(response.data.access_token, response.data.refresh_token);
-      navigate('/');
+      if (confirmationResult) {
+        // 1. Verify code on Firebase
+        const userCredential = await confirmationResult.confirm(otp);
+        
+        // 2. Exchange Firebase token for local JWT
+        const idToken = await userCredential.user.getIdToken();
+        const response = await authApi.verifyFirebaseToken(idToken);
+        
+        login(response.data.access_token, response.data.refresh_token);
+      } else {
+        // Fallback to backend verify-otp
+        const response = await authApi.verifyOtp(phoneNumber, otp);
+        login(response.data.access_token, response.data.refresh_token);
+      }
+
+      if (signupState?.fromSignup) {
+        navigate('/set-password', { replace: true });
+      } else {
+        navigate('/', { replace: true });
+      }
     } catch (err: any) {
       console.error("Verification error:", err);
       const errMsg = err.code === 'auth/invalid-verification-code'
@@ -220,6 +238,8 @@ export default function Login() {
       setLoading(false);
     }
   };
+
+
 
   return (
     <div
@@ -266,6 +286,29 @@ export default function Login() {
 
           {/* Card body */}
           <div className="px-4 py-4 space-y-4 bg-white">
+            {step === 'phone' && (
+              <div className="flex border-b border-slate-200 mb-1">
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode('otp'); setError(''); }}
+                  className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition-colors ${
+                    authMode === 'otp' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  📱 Phone OTP
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode('password'); setError(''); }}
+                  className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition-colors ${
+                    authMode === 'password' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  🔑 Password Login
+                </button>
+              </div>
+            )}
+
             {error && (
               <div className="flex gap-2.5 items-start p-3 bg-danger-50 border border-danger-200 rounded-xl">
                 <AlertCircle className="text-danger-600 flex-shrink-0 mt-0.5" size={17} />
@@ -273,7 +316,98 @@ export default function Login() {
               </div>
             )}
 
-            {step === 'phone' ? (
+            {authMode === 'password' && step === 'phone' ? (
+              <form onSubmit={handlePasswordLogin} className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-800">Phone or Email</label>
+                  <div className="relative">
+                    <Phone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-primary-500" />
+                    <input
+                      type="text"
+                      value={passwordIdentifier}
+                      onChange={(e) => setPasswordIdentifier(e.target.value)}
+                      placeholder="Mobile number or email"
+                      className="input pl-10 rounded-xl border-slate-300"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-800">Password</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-primary-500" />
+                    <input
+                      type="password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="input pl-10 rounded-xl border-slate-300"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-3 p-3 bg-slate-50 border border-slate-200 rounded-xl">
+                  <p className="text-[11px] text-slate-600 leading-relaxed font-medium">
+                    By checking this box, you confirm that you have read and agree to the{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowTerms(true)}
+                      className="text-primary-700 hover:text-primary-800 font-bold underline focus:outline-none"
+                    >
+                      Terms & Conditions
+                    </button>{' '}
+                    and{' '}
+                    <button
+                      type="button"
+                      onClick={() => setShowPrivacy(true)}
+                      className="text-success-700 hover:text-success-800 font-bold underline focus:outline-none"
+                    >
+                      Privacy Policy
+                    </button>{' '}
+                    of VaidyaOne.
+                  </p>
+                  <label className="flex items-start gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={agreed}
+                      onChange={(e) => setAgreed(e.target.checked)}
+                      className="mt-0.5 w-4 h-4 text-primary-600 border-slate-300 rounded focus:ring-primary-500"
+                    />
+                    <span className="text-[11px] font-semibold text-slate-700">
+                      I agree to the Terms of Service and Privacy Policy
+                    </span>
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading || !passwordIdentifier || !password || !agreed}
+                  className="w-full btn btn-primary btn-md rounded-xl"
+                >
+
+                  {loading ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      Signing in...
+                    </>
+                  ) : (
+                    <>
+                      Sign In <ArrowRight className="w-3.5 h-3.5" />
+                    </>
+                  )}
+                </button>
+
+                <p className="text-center text-xs text-slate-600">
+                  Don't have an account?{' '}
+                  <Link to="/signup" className="font-semibold text-primary-700 hover:text-primary-800">
+                    Sign up
+                  </Link>
+                </p>
+              </form>
+            ) : step === 'phone' ? (
+
               <form onSubmit={handleSendOtp} className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold text-slate-800">Phone number</label>
