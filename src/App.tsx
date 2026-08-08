@@ -4,6 +4,8 @@ import { useAuth } from './hooks/useAuth';
 import { __setAuthFailureRedirectForTests } from './api/client';
 import Login from './pages/Login';
 import { Signup } from './pages/Signup';
+import SetPassword from './pages/SetPassword';
+import CompleteProfile from './pages/CompleteProfile';
 import Dashboard from './pages/Dashboard';
 import Records from './pages/Records';
 import RecordView from './pages/RecordView';
@@ -29,8 +31,11 @@ function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/otp" element={<Login />} />
       <Route path="/signup" element={<Signup />} />
+      <Route path="/set-password" element={<ProtectedRoute><SetPassword /></ProtectedRoute>} />
+      <Route path="/complete-profile" element={<ProtectedRoute><CompleteProfile /></ProtectedRoute>} />
       
       <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+
         <Route index element={<Dashboard />} />
         <Route path="records" element={<Records />} />
         <Route path="records/view/:id" element={<RecordView />} />

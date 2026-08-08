@@ -122,6 +122,7 @@ export const authApi = {
     last_name: string;
     contact_phone: string;
     contact_email?: string;
+    password?: string;
     gender?: string;
     date_of_birth?: string;
     address_line1?: string;
@@ -134,12 +135,21 @@ export const authApi = {
     apiClient.post('/api/v1/auth/signup', {
       ...data,
     }),
+  // Password Authentication Flow
+  passwordLogin: (identifier: string, password: string) =>
+    apiClient.post('/api/v1/auth/login-password', { identifier, password }),
+
+  setPassword: (password: string) =>
+    apiClient.post('/api/v1/auth/set-password', { password }),
+
+
   // OTP Authentication Flow
   sendOtp: (phoneNumber: string) =>
     apiClient.post('/api/v1/auth/send-otp', { phone_number: phoneNumber }),
   
   verifyFirebaseToken: (idToken: string) =>
     apiClient.post('/api/v1/auth/verify-firebase-token', { id_token: idToken }),
+
 
   verifyOtp: (phoneNumber: string, otp: string) =>
     apiClient.post('/api/v1/auth/verify-otp', { phone_number: phoneNumber, otp }),

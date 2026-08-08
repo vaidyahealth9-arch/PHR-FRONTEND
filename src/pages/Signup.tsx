@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Input } from "../components/Input";
 import { Button } from "../components/Button";
-import { ArrowLeft, AlertCircle, Shield, Users, MapPin } from "lucide-react";
+import { ArrowLeft, AlertCircle, Shield, Users } from "lucide-react";
+
 import { TermsModal } from "../components/TermsModal";
 import { PrivacyModal } from "../components/PrivacyModal";
 
@@ -51,12 +52,7 @@ export function Signup() {
   const [lastName, setLastName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
-  const [gender, setGender] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [addressLine1, setAddressLine1] = useState("");
-  const [city, setCity] = useState("");
   const [state, setState] = useState("");
-  const [postalCode, setPostalCode] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [agreed, setAgreed] = useState(false);
@@ -73,14 +69,15 @@ export function Signup() {
     );
   };
 
-  const handlePostalCodeChange = (value: string) => {
-    const digitsOnly = value.replace(/\D/g, "");
-    setPostalCode(digitsOnly);
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+
+    if (!agreed) {
+      setError("You must agree to the Terms of Service and Privacy Policy.");
+      return;
+    }
+
     setLoading(true);
     try {
       await signup({
@@ -88,12 +85,7 @@ export function Signup() {
         last_name: lastName,
         contact_phone: contactPhone,
         contact_email: contactEmail || undefined,
-        gender: gender || undefined,
-        date_of_birth: dateOfBirth || undefined,
-        address_line1: addressLine1 || undefined,
-        city: city || undefined,
         state: state || undefined,
-        postal_code: postalCode || undefined,
         country: "India",
       });
       navigate("/otp", {
@@ -139,21 +131,14 @@ export function Signup() {
           <div className="bg-gradient-to-r from-primary-800 to-primary-700 text-white px-4 sm:px-5 pt-4 sm:pt-5 pb-5 sm:pb-6">
             <div>
               <div className="flex items-center gap-2 text-xs font-semibold text-primary-50">
-                <Users size={11} /> Easy registration
+                <Users size={11} /> Step 1 of 4: Basic Details
               </div>
-              <h1 className="text-xl sm:text-2xl font-black leading-tight mt-1">Create account</h1>
-              <p className="text-xs text-primary-100 mt-1">Set up once, use everywhere</p>
+              <h1 className="text-xl sm:text-2xl font-black leading-tight mt-1">Create Account</h1>
+              <p className="text-xs text-primary-100 mt-1">Enter your basic details to proceed with OTP verification</p>
             </div>
-            <p className="mt-3 text-sm text-primary-50 leading-6 break-words">
-              Add your details once and keep them saved for records, profiles, and future visits.
-            </p>
           </div>
 
           <div className="px-4 sm:px-5 py-4 sm:py-5 space-y-4 sm:space-y-5 bg-white">
-            <p className="text-sm text-slate-600 leading-6">
-              Fill in details once. This helps labs and reports map correctly to your profile.
-            </p>
-
             {error && (
               <div className="flex gap-3 items-start p-4 bg-danger-50 border border-danger-200 rounded-2xl">
                 <AlertCircle className="text-danger-600 flex-shrink-0 mt-0.5" size={20} />
@@ -165,39 +150,17 @@ export function Signup() {
               <section className="space-y-3 sm:space-y-4 rounded-2xl border border-slate-200 p-3.5 sm:p-4 bg-slate-50/50">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
                   <Shield size={14} />
-                  Personal details
+                  Necessary Details
                 </div>
 
                 <div className="space-y-4">
-                  <Input label="First Name *" id="first-name" type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="John" required />
-                  <Input label="Last Name *" id="last-name" type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Doe" required />
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <Input label="First Name *" id="first-name" type="text" value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="John" required />
+                    <Input label="Last Name *" id="last-name" type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Doe" required />
+                  </div>
                   <Input label="Phone Number (India) *" id="phone-number" type="tel" value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+91 98765 43210" required />
                   <Input label="Email" id="email" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="you@example.com" />
-
-                  <div>
-                    <label className="block text-sm font-semibold text-slate-700 mb-1.5">Gender</label>
-                    <select value={gender} onChange={(e) => setGender(e.target.value)} className="select-clinical rounded-xl border-slate-300">
-                      <option value="">Select</option>
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
-                      <option value="other">Other</option>
-                      <option value="prefer_not_to_say">Prefer not to say</option>
-                    </select>
-                  </div>
-
-                  <Input label="Date of Birth" id="dob" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
-                </div>
-              </section>
-
-              <section className="space-y-3 sm:space-y-4 rounded-2xl border border-slate-200 p-3.5 sm:p-4 bg-slate-50/50">
-                <div className="flex items-center gap-2 text-xs font-semibold text-slate-700">
-                  <MapPin size={14} />
-                  Address details
-                </div>
-
-                <div className="space-y-4">
-                  <Input label="Address" id="address-line1" type="text" value={addressLine1} onChange={(e) => setAddressLine1(e.target.value)} placeholder="House number, street, area" />
-                  <Input label="City" id="city" type="text" value={city} onChange={(e) => setCity(e.target.value)} placeholder="Bengaluru" />
+                  
                   <div>
                     <label htmlFor="state" className="block text-sm font-semibold text-slate-700 mb-1.5">State *</label>
                     <select id="state" value={state} onChange={(e) => setState(e.target.value)} className="select-clinical rounded-xl border-slate-300" required>
@@ -209,7 +172,6 @@ export function Signup() {
                       ))}
                     </select>
                   </div>
-                  <Input label="PIN Code" id="postal-code" type="text" inputMode="numeric" pattern="[0-9]*" maxLength={6} value={postalCode} onChange={(e) => handlePostalCodeChange(e.target.value)} placeholder="560001" />
                 </div>
               </section>
 
@@ -247,7 +209,7 @@ export function Signup() {
               </div>
 
               <Button type="submit" className="w-full btn-primary-clinical rounded-xl py-3.5 text-sm normal-case tracking-normal" size="md" isLoading={loading} disabled={!agreed}>
-                Create Account
+                Continue to OTP Verification
               </Button>
             </form>
 
