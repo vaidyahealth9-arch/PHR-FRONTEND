@@ -31,10 +31,19 @@ export const TrendChart: React.FC<TrendChartProps> = ({ data, unit = '', animate
   const graphData = data.map((point) => ({
     ...point,
     numericValue: Number(point.value),
-    shortDate: new Date(point.date).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-    }),
+    shortDate: (() => {
+      const d = new Date(point.date);
+      const dateStr = d.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+      });
+      const timeStr = d.toLocaleTimeString('en-US', {
+        hour: 'numeric',
+        minute: '2-digit',
+        hour12: true,
+      });
+      return `${dateStr} ${timeStr}`;
+    })(),
   })).reverse(); // Reverse to chronological order (oldest to newest)
 
   const formatTwoDecimals = (value: string | number): string => {

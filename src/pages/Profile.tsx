@@ -69,6 +69,46 @@ export default function Profile() {
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
+  const [accessCode, setAccessCode] = useState<string | null>(null);
+  const [timeLeft, setTimeLeft] = useState<number>(0);
+  const [generatingCode, setGeneratingCode] = useState(false);
+
+  const handleGenerateAccessCode = async () => {
+    setGeneratingCode(true);
+    setError(null);
+    try {
+      const response = await authApi.generateAccessCode();
+      const { code, expires_at } = response.data;
+      setAccessCode(code);
+      
+      const expiryTime = new Date(expires_at).getTime();
+      const diffSeconds = Math.max(0, Math.floor((expiryTime - Date.now()) / 1000));
+      setTimeLeft(diffSeconds);
+    } catch (err) {
+      setError('Failed to generate access code.');
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  useEffect(() => {
+    if (timeLeft <= 0) {
+      setAccessCode(null);
+      return;
+    }
+    const timer = setInterval(() => {
+      setTimeLeft(prev => {
+        if (prev <= 1) {
+          clearInterval(timer);
+          setAccessCode(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [timeLeft]);
+
   const [editForm, setEditForm] = useState({
     first_name: '',
     last_name: '',
@@ -410,6 +450,44 @@ export default function Profile() {
               Add Family Member
             </button>
           </div>
+        </div>
+      </section>
+
+      {/* Dynamic Access Code Section */}
+      <section className="space-y-4">
+        <h3 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-3 px-1">
+          <Activity className="text-primary-700" size={20} />
+          Lab Share Consent
+        </h3>
+        <div className="bg-white rounded-[2rem] border border-slate-100 shadow-soft p-6 space-y-4 flex flex-col items-center text-center">
+          <p className="text-xs text-slate-500 max-w-xs">
+            Generate a secure, single-use, 5-minute access code to share with the lab receptionist so they can import your profile details.
+          </p>
+          
+          {accessCode ? (
+            <div className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-5 flex flex-col items-center justify-center space-y-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Your One-Time Code</span>
+              <span className="text-3xl font-mono font-black tracking-widest text-primary-700 select-all uppercase">
+                {accessCode}
+              </span>
+              <span className="text-[10px] text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded-full flex items-center gap-1.5 mt-2">
+                <span className="w-1.5 h-1.5 bg-amber-500 rounded-full animate-ping" />
+                Expires in {Math.floor(timeLeft / 60)}:{(timeLeft % 60).toString().padStart(2, '0')}
+              </span>
+            </div>
+          ) : (
+            <button
+              onClick={handleGenerateAccessCode}
+              disabled={generatingCode}
+              className="w-full py-4 bg-gradient-to-r from-primary-700 to-primary-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:shadow-lg disabled:opacity-50 transition-all active:scale-[0.98] shadow-soft"
+            >
+              {generatingCode ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" /> Generating...
+                </span>
+              ) : 'Generate Access Code'}
+            </button>
+          )}
         </div>
       </section>
 
