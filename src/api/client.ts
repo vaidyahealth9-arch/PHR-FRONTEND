@@ -179,6 +179,8 @@ export const authApi = {
     country?: string | null;
     blood_group?: string | null;
   }) => apiClient.put('/api/v1/auth/me', data),
+
+  generateAccessCode: () => apiClient.post('/api/v1/auth/users/access-code/generate'),
 };
 
 export const profilesApi = {
