@@ -32,6 +32,9 @@ steps:
       - '--service-account'
       - '${_RUNTIME_SA}'
       - '--port=8080'
+      - '--memory=${_MEMORY}'
+      - '--cpu=${_CPU}'
+      - '--min-instances=${_MIN_INSTANCES}'
       - '--set-env-vars=PHR_API_UPSTREAM=${_PHR_API_UPSTREAM}'
 
 images:
@@ -42,6 +45,9 @@ substitutions:
   _AR_REPO: 'vaidya-apps'
   _SERVICE_NAME: 'phr-web'
   _RUNTIME_SA: '299118511394-compute@developer.gserviceaccount.com'
+  _MEMORY: '512Mi'
+  _CPU: '1'
+  _MIN_INSTANCES: '1'
   _PHR_API_UPSTREAM: 'https://phr-backend-299118511394.asia-south1.run.app'
 
 options:

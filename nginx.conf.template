@@ -10,7 +10,7 @@ server {
     }
 
     location /api/ {
-        resolver 127.0.0.11 valid=10s ipv6=off;
+        resolver 169.254.169.254 8.8.8.8 8.8.4.4 valid=30s ipv6=off;
         set $phr_api_upstream ${PHR_API_UPSTREAM};
         proxy_pass $phr_api_upstream$request_uri;
         proxy_set_header Host ${PHR_API_HOST};
@@ -23,7 +23,7 @@ server {
     }
 
     location /ws/ {
-        resolver 127.0.0.11 valid=10s ipv6=off;
+        resolver 169.254.169.254 8.8.8.8 8.8.4.4 valid=30s ipv6=off;
         set $phr_ws_upstream ${PHR_API_UPSTREAM};
         proxy_pass $phr_ws_upstream$request_uri;
         proxy_set_header Host ${PHR_API_HOST};
