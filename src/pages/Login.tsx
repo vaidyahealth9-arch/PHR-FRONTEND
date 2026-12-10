@@ -43,6 +43,9 @@ export default function Login() {
     if (container) {
       container.innerHTML = '';
     }
+    if (!firebaseAuth) {
+      throw new Error('Firebase Phone Auth is not configured for this environment.');
+    }
     const verifier = new RecaptchaVerifier(firebaseAuth, 'recaptcha-container', {
       size: 'invisible',
       callback: () => {
@@ -99,22 +102,33 @@ export default function Login() {
     | null;
 
   const extractErrorMessage = (err: any, fallback: string) => {
-    return err?.response?.data?.error?.message || err?.response?.data?.detail || fallback;
+    const firebaseCode = err?.code;
+    if (firebaseCode === 'auth/invalid-phone-number') {
+      return 'Please enter a valid mobile number.';
+    }
+    if (firebaseCode === 'auth/too-many-requests') {
+      return 'Too many OTP requests. Please wait a few minutes and try again.';
+    }
+    if (firebaseCode === 'auth/captcha-check-failed' || firebaseCode === 'auth/unauthorized-domain') {
+      return 'Verification check failed for this domain. Please contact support.';
+    }
+    return err?.response?.data?.error?.message || err?.response?.data?.detail || err?.message || fallback;
   };
 
   const handleSendOtpHelper = async (phone: string) => {
     setError('');
     setLoading(true);
     try {
-      // 1. Send OTP via backend
-      await authApi.sendOtp(phone);
-      
-      // 2. Format phone number with country code (+91)
+      // Format phone number with country code (+91)
       const digits = phone.replace(/\D/g, '');
+      if (digits.length < 10) {
+        throw new Error('Please enter a valid 10-digit mobile number.');
+      }
+      const normalizedTenDigits = digits.slice(-10);
       const formattedPhone = digits.startsWith('91') && digits.length > 10
         ? `+${digits}`
-        : `+91${digits.slice(-10)}`;
-      
+        : `+91${normalizedTenDigits}`;
+
       const useMockAuth = import.meta.env.DEV && (
         !import.meta.env.VITE_FIREBASE_API_KEY ||
         import.meta.env.VITE_FIREBASE_API_KEY.includes('your_firebase') ||
@@ -122,8 +136,8 @@ export default function Login() {
         !firebaseAuth
       );
 
-      if (useMockAuth || (import.meta.env.DEV && (phone === '9800122899' || phone === '1231231231'))) {
-        console.log("Using local mock verification flow for test number.");
+      if (useMockAuth || (import.meta.env.DEV && (normalizedTenDigits === '9800122899' || normalizedTenDigits === '1231231231'))) {
+        console.log("Using local mock verification flow for dev/test number.");
         setConfirmationResult({
           verificationId: 'mock-verification-id',
           confirm: async (code: string) => {
@@ -132,21 +146,15 @@ export default function Login() {
             }
             return {
               user: {
-                getIdToken: async () => `mock-firebase-token:${digits.slice(-10)}`
+                getIdToken: async () => `mock-firebase-token:${normalizedTenDigits}`
               }
             } as any;
           }
         } as any);
       } else {
-        // Try Firebase Client SMS first; if rate-limited (too-many-requests), seamlessly fallback to backend OTP
-        try {
-          const verifier = await setupRecaptcha();
-          const confirmation = await signInWithPhoneNumber(firebaseAuth, formattedPhone, verifier);
-          setConfirmationResult(confirmation);
-        } catch (fbErr: any) {
-          console.warn("Firebase Client SMS rate-limited/unavailable. Seamlessly using backend direct OTP verification:", fbErr);
-          setConfirmationResult(null);
-        }
+        const verifier = await setupRecaptcha();
+        const confirmation = await signInWithPhoneNumber(firebaseAuth, formattedPhone, verifier);
+        setConfirmationResult(confirmation);
       }
       
       setStep('otp');
@@ -206,20 +214,18 @@ export default function Login() {
     setLoading(true);
 
     try {
-      if (confirmationResult) {
-        // 1. Verify code on Firebase
-        const userCredential = await confirmationResult.confirm(otp);
-        
-        // 2. Exchange Firebase token for local JWT
-        const idToken = await userCredential.user.getIdToken();
-        const response = await authApi.verifyFirebaseToken(idToken);
-        
-        login(response.data.access_token, response.data.refresh_token);
-      } else {
-        // Fallback to backend verify-otp
-        const response = await authApi.verifyOtp(phoneNumber, otp);
-        login(response.data.access_token, response.data.refresh_token);
+      if (!confirmationResult) {
+        setError('OTP session expired. Please request a new OTP.');
+        return;
       }
+      // 1. Verify code on Firebase
+      const userCredential = await confirmationResult.confirm(otp);
+
+      // 2. Exchange Firebase token for local JWT
+      const idToken = await userCredential.user.getIdToken();
+      const response = await authApi.verifyFirebaseToken(idToken);
+
+      login(response.data.access_token, response.data.refresh_token);
 
       if (signupState?.fromSignup) {
         navigate('/set-password', { replace: true });
