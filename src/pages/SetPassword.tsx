@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { Lock, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
 
@@ -9,6 +9,8 @@ export default function SetPassword() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const routeState = (location.state as { fromForgotPassword?: boolean; firebaseIdToken?: string } | null) || null;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -26,8 +28,8 @@ export default function SetPassword() {
 
     setLoading(true);
     try {
-      await authApi.setPassword(password);
-      navigate('/complete-profile', { replace: true });
+      await authApi.setPassword(password, routeState?.firebaseIdToken);
+      navigate(routeState?.fromForgotPassword ? '/' : '/complete-profile', { replace: true });
     } catch (err: any) {
       const msg =
         err?.response?.data?.detail?.message ||

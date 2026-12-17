@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Bell,
   ChevronRight,
   HelpCircle,
+  Lock,
   LogOut,
   Moon,
   Shield,
@@ -21,11 +23,13 @@ import {
   saveAppSettings,
 } from '../utils/settings';
 import BackButton from '../components/BackButton';
+import { PasswordModal } from '../components/PasswordModal';
 
 interface UserProfile {
   full_name?: string | null;
   contact_phone?: string | null;
   contact_email?: string | null;
+  has_password?: boolean;
 }
 
 const ActionRow = ({
@@ -123,10 +127,12 @@ const ToggleRow = ({
 
 export default function Settings() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [showPasswordModal, setShowPasswordModal] = useState(false);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
 
   const appVersion = useMemo(() => import.meta.env.VITE_APP_VERSION || '1.0.4', []);
@@ -175,13 +181,16 @@ export default function Settings() {
     } finally {
       removeStorageItem('access_token');
       removeStorageItem('refresh_token');
+      removeStorageItem('active_profile_id');
+      localStorage.removeItem('phr_token_expiry');
+      queryClient.clear();
       setIsSaving(false);
       navigate('/login', { replace: true });
     }
   };
 
   return (
-    <div className="py-3 pb-24 space-y-4">
+    <div className="py-4 pb-6 space-y-4 sm:space-y-5">
       <header className="flex items-center gap-2.5 min-w-0">
         <BackButton />
         <div className="min-w-0">
@@ -213,62 +222,22 @@ export default function Settings() {
             onClick={() => navigate('/profile')}
           />
           <ActionRow
+            icon={Lock}
+            label={profile?.has_password ? 'Reset password' : 'Add password'}
+            description={
+              profile?.has_password
+                ? 'Verify with OTP and set a new login password'
+                : 'Verify with OTP and set a password for quick login'
+            }
+            onClick={() => setShowPasswordModal(true)}
+          />
+          <ActionRow
             icon={Bell}
             label="Notification history"
             description="Review recent alerts and updates"
             onClick={() => navigate('/notifications')}
           />
         </div>
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="text-xs font-semibold text-slate-600">Security and Privacy</h3>
-        <div className="space-y-3">
-          <ToggleRow
-            icon={Shield}
-            label="Anonymous usage analytics"
-            description="Share app performance data to improve reliability"
-            value={settings.analyticsSharing}
-            onChange={(v) => updateSetting('analyticsSharing', v)}
-          />
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="text-xs font-semibold text-slate-600">Preferences</h3>
-        <div className="space-y-3">
-          <ToggleRow
-            icon={Bell}
-            label="Push notifications"
-            description="Lab updates, report availability and reminders"
-            value={settings.pushNotifications}
-            onChange={(v) => updateSetting('pushNotifications', v)}
-          />
-          <ToggleRow
-            icon={Smartphone}
-            label="SMS alerts"
-            description="Critical updates over SMS to your registered number"
-            value={settings.smsAlerts}
-            onChange={(v) => updateSetting('smsAlerts', v)}
-          />
-          <ToggleRow
-            icon={Moon}
-            label="Dark mode"
-            description="Use a darker color theme (coming in next release)"
-            value={settings.darkMode}
-            onChange={(v) => updateSetting('darkMode', v)}
-          />
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <h3 className="text-xs font-semibold text-slate-600">Support</h3>
-        <ExternalActionRow
-          icon={HelpCircle}
-          label="Help and Support"
-          description="Contact support team directly over email"
-          href="mailto:support@vaidya.health?subject=VaidyaOne%20Support"
-        />
       </section>
 
       {/* Security & Privacy */}
@@ -339,6 +308,18 @@ export default function Settings() {
       <div className="text-center">
         <p className="text-xs text-slate-400">VaidyaOne Suite v{appVersion}</p>
       </div>
+
+      <PasswordModal
+        isOpen={showPasswordModal}
+        onClose={() => setShowPasswordModal(false)}
+        phoneNumber={profile?.contact_phone}
+        hasPassword={Boolean(profile?.has_password)}
+        onSuccess={() => {
+          setProfile((prev) => (prev ? { ...prev, has_password: true } : prev));
+          setFeedback('Password updated successfully');
+          window.setTimeout(() => setFeedback(null), 2500);
+        }}
+      />
     </div>
   );
 }

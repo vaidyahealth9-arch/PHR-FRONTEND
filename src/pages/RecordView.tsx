@@ -10,13 +10,17 @@ import {
   XCircle, 
   ShieldCheck,
   Trash2,
-  X
+  X,
+  Share2,
+  Sparkles
 } from 'lucide-react';
 import { recordsApi, limsApi } from '../api/client';
 import { useDeleteRecord } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
-import { downloadFile } from '../utils/download';
+import { downloadFile, extractFilenameFromDisposition } from '../utils/download';
 import BackButton from '../components/BackButton';
+import { ShareModal } from '../components/ShareModal';
+import { ReportSummary } from '../components/ReportSummary';
 
 interface Analyte {
   name: string;
@@ -25,6 +29,7 @@ interface Analyte {
   reference_range: string;
   status_color: string;
   method: string;
+  test_name?: string | null;
 }
 
 interface RecordDetails {
@@ -56,6 +61,8 @@ export default function RecordView() {
   const [downloading, setDownloading] = useState(false);
   const [expandedRows, setExpandedRows] = useState<Record<number, boolean>>({});
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
   const deleteMutation = useDeleteRecord();
 
   const handleDelete = async () => {
@@ -107,16 +114,11 @@ export default function RecordView() {
           ? rawContentType[0]
           : 'application/octet-stream';
       const blob = new Blob([response.data], { type: contentType });
-      
-      const contentDisposition = response.headers?.['content-disposition'];
-      let filename = `report_${id}.pdf`;
-      if (contentDisposition) {
-        const filenameMatch = contentDisposition.match(/filename="?([^"]+)"?/);
-        if (filenameMatch && filenameMatch[1]) {
-          filename = filenameMatch[1];
-        }
-      }
-      
+      const filename = extractFilenameFromDisposition(
+        response.headers as Record<string, unknown>,
+        `Record_${id}.pdf`
+      );
+
       await downloadFile(blob, filename);
     } catch {
       alert('Failed to download file');
@@ -135,7 +137,11 @@ export default function RecordView() {
       const realLimsId = parseInt(id) - LIMS_OFFSET;
       const response = await limsApi.downloadLinkedReportPdf(realLimsId, type, true, validActiveProfileId || undefined);
       const blob = new Blob([response.data], { type: 'application/pdf' });
-      await downloadFile(blob, `report-${realLimsId}-${type}.pdf`);
+      const filename = extractFilenameFromDisposition(
+        response.headers as Record<string, unknown>,
+        `LabReport_${realLimsId}_${type}.pdf`
+      );
+      await downloadFile(blob, filename);
     } catch {
       alert('Failed to download PDF. The report may not be generated yet.');
     } finally {
@@ -184,22 +190,38 @@ export default function RecordView() {
   );
 
   const { order_details, analytes } = record;
+  const isLimsRecord = order_details.metadata?.source === 'lims';
+
+  const groupedAnalytes: Array<{ testName: string; items: Array<{ analyte: Analyte; flatIdx: number }> }> = [];
+  const groupIndexMap = new Map<string, number>();
+  analytes.forEach((analyte, flatIdx) => {
+    const key = (analyte.test_name || '').trim() || 'Other Parameters';
+    const existingIdx = groupIndexMap.get(key);
+    if (existingIdx === undefined) {
+      groupIndexMap.set(key, groupedAnalytes.length);
+      groupedAnalytes.push({ testName: key, items: [{ analyte, flatIdx }] });
+    } else {
+      groupedAnalytes[existingIdx].items.push({ analyte, flatIdx });
+    }
+  });
+  const namedGroupCount = groupedAnalytes.filter((g) => g.testName !== 'Other Parameters').length;
+  const showTestGroups = namedGroupCount >= 2;
 
   return (
-    <div className="w-full px-4 sm:px-6 py-8 pb-32 space-y-10 font-inter">
+    <div className="w-full py-4 pb-6 space-y-5 font-inter">
       {/* 🚀 Unified Report Header */}
       <header className="space-y-6">
         <div className="flex items-center gap-3">
           <BackButton to="/records" />
 
-          {order_details.metadata?.source === 'lims' ? (
-            <div className="flex gap-2 w-full sm:w-auto">
+          {isLimsRecord ? (
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               {['completed', 'finished', 'final', 'approved'].includes(order_details.status?.toLowerCase()) ? (
                 <>
                   <button 
                     onClick={() => handleDownloadPdf('regular')} 
                     disabled={downloading} 
-                    className="flex-1 bg-white text-slate-700 border border-slate-200 px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-sm active:scale-95 hover:bg-slate-50 transition-all disabled:opacity-50"
+                    className="flex-1 sm:flex-initial bg-white text-slate-700 border border-slate-200 px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-sm active:scale-95 hover:bg-slate-50 transition-all disabled:opacity-50"
                   >
                     {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
                     Regular PDF
@@ -207,7 +229,7 @@ export default function RecordView() {
                   <button 
                     onClick={() => handleDownloadPdf('smart')} 
                     disabled={downloading} 
-                    className="flex-1 bg-primary-700 text-white px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-lg shadow-primary-100 active:scale-95 hover:bg-primary-800 transition-all disabled:opacity-50"
+                    className="flex-1 sm:flex-initial bg-primary-700 text-white px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-lg shadow-primary-100 active:scale-95 hover:bg-primary-800 transition-all disabled:opacity-50"
                   >
                     {downloading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
                     Smart PDF
@@ -218,16 +240,44 @@ export default function RecordView() {
                   <p className="text-[11px] font-medium text-slate-500 italic">Report finalizing by lab...</p>
                 </div>
               )}
+              <button 
+                onClick={() => setShowSummary((prev) => !prev)}
+                className="flex-1 sm:flex-initial bg-primary-50 border border-primary-200 text-primary-700 px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-sm active:scale-[0.98] hover:bg-primary-100 transition-all"
+              >
+                <Sparkles size={16} />
+                Summary
+              </button>
+              <button 
+                onClick={() => setShowShareModal(true)}
+                className="flex-1 sm:flex-initial bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-sm active:scale-[0.98] hover:bg-emerald-100 transition-all"
+              >
+                <Share2 size={16} />
+                Share
+              </button>
             </div>
           ) : (
-            <div className="flex gap-2 w-full sm:w-auto">
+            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
               <button 
                 onClick={handleDownloadOriginal} 
                 disabled={downloading} 
                 className="flex-1 sm:flex-initial bg-slate-50 border border-slate-200 text-slate-700 px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-sm active:scale-[0.98] hover:bg-slate-100 transition-all disabled:opacity-50"
               >
                 {downloading ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
-                Download Report
+                Download
+              </button>
+              <button 
+                onClick={() => setShowSummary((prev) => !prev)}
+                className="flex-1 sm:flex-initial bg-primary-50 border border-primary-200 text-primary-700 px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-sm active:scale-[0.98] hover:bg-primary-100 transition-all"
+              >
+                <Sparkles size={16} />
+                Summary
+              </button>
+              <button 
+                onClick={() => setShowShareModal(true)}
+                className="flex-1 sm:flex-initial bg-emerald-50 border border-emerald-200 text-emerald-700 px-4 py-3 rounded-2xl flex justify-center items-center gap-2 text-xs font-semibold shadow-sm active:scale-[0.98] hover:bg-emerald-100 transition-all"
+              >
+                <Share2 size={16} />
+                Share
               </button>
               <button 
                 onClick={() => setShowDeleteConfirm(true)}
@@ -239,6 +289,10 @@ export default function RecordView() {
             </div>
           )}
         </div>
+
+        {showSummary && id && (
+          <ReportSummary recordId={parseInt(id, 10)} onClose={() => setShowSummary(false)} />
+        )}
 
         <div className="bg-white p-6 rounded-[1.5rem] border border-slate-100 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
@@ -273,64 +327,78 @@ export default function RecordView() {
           <span className="text-[10px] font-black text-primary-700 uppercase tracking-widest">{analytes.length} Results</span>
         </div>
 
-        <div className="space-y-3">
-          {analytes.map((analyte, idx) => {
-            const isExpanded = !!expandedRows[idx];
-            return (
-              <div 
-                key={idx} 
-                onClick={() => toggleRow(idx)}
-                className="bg-white p-4 rounded-[1.25rem] border border-slate-100 shadow-soft hover:shadow-medium hover:border-primary-100 transition-all flex flex-col gap-3 cursor-pointer group select-none"
-              >
-                <div className="flex items-center justify-between gap-4">
-                  {/* Left Side: Name & Context */}
-                  <div className="flex-1 min-w-0">
-                    <h4 className="text-[14px] font-bold text-slate-900 group-hover:text-primary-700 transition-colors truncate">
-                      {analyte.name}
-                    </h4>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
-                        {analyte.method || 'Standard'}
-                      </span>
-                      {analyte.reference_range && !isExpanded && (
-                        <>
-                          <span className="w-1 h-1 rounded-full bg-slate-200" />
-                          <span className="text-[10px] text-slate-400 font-medium truncate">
-                            Ref: {formatReferenceRange(analyte.reference_range)}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Right Side: Result & Status */}
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-right">
-                      <span className="text-xl font-bold text-slate-900 tracking-tight tabular-nums">
-                        {formatTwoDecimals(analyte.result)}
-                      </span>
-                      <span className="text-[10px] font-bold text-slate-400 ml-1.5 uppercase tracking-wide">
-                        {analyte.unit}
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-center p-1.5 rounded-xl bg-slate-50 group-hover:bg-white group-hover:shadow-inner transition-all">
-                      {getStatusIcon(analyte.status_color)}
-                    </div>
-                  </div>
+        <div className="space-y-5">
+          {(showTestGroups ? groupedAnalytes : [{ testName: '', items: analytes.map((analyte, flatIdx) => ({ analyte, flatIdx })) }]).map((group, gIdx) => (
+            <div key={group.testName || `group-${gIdx}`} className="space-y-3">
+              {showTestGroups && (
+                <div className="flex items-center justify-between px-1 pt-1">
+                  <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide">
+                    {group.testName}
+                  </h4>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                    {group.items.length} {group.items.length === 1 ? 'parameter' : 'parameters'}
+                  </span>
                 </div>
+              )}
+              {group.items.map(({ analyte, flatIdx }) => {
+                const isExpanded = !!expandedRows[flatIdx];
+                return (
+                  <div
+                    key={flatIdx}
+                    onClick={() => toggleRow(flatIdx)}
+                    className="bg-white p-4 rounded-[1.25rem] border border-slate-100 shadow-soft hover:shadow-medium hover:border-primary-100 transition-all flex flex-col gap-3 cursor-pointer group select-none"
+                  >
+                    <div className="flex items-center justify-between gap-4">
+                      {/* Left Side: Name & Context */}
+                      <div className="flex-1 min-w-0">
+                        <h4 className="text-[14px] font-bold text-slate-900 group-hover:text-primary-700 transition-colors truncate">
+                          {analyte.name}
+                        </h4>
+                        <div className="flex items-center gap-2 mt-0.5">
+                          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">
+                            {analyte.method || 'Standard'}
+                          </span>
+                          {analyte.reference_range && !isExpanded && (
+                            <>
+                              <span className="w-1 h-1 rounded-full bg-slate-200" />
+                              <span className="text-[10px] text-slate-400 font-medium truncate">
+                                Ref: {formatReferenceRange(analyte.reference_range)}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
 
-                {/* Expanded details */}
-                {isExpanded && analyte.reference_range && (
-                  <div className="pt-3 border-t border-slate-50 space-y-1.5 transition-all duration-300">
-                    <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Reference Range</span>
-                    <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100/50 text-xs font-semibold text-slate-600 leading-relaxed break-words whitespace-pre-line">
-                      {formatReferenceRange(analyte.reference_range)}
+                      {/* Right Side: Result & Status */}
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right">
+                          <span className="text-xl font-bold text-slate-900 tracking-tight tabular-nums">
+                            {formatTwoDecimals(analyte.result)}
+                          </span>
+                          <span className="text-[10px] font-bold text-slate-400 ml-1.5 uppercase tracking-wide">
+                            {analyte.unit}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-center p-1.5 rounded-xl bg-slate-50 group-hover:bg-white group-hover:shadow-inner transition-all">
+                          {getStatusIcon(analyte.status_color)}
+                        </div>
+                      </div>
                     </div>
+
+                    {/* Expanded details */}
+                    {isExpanded && analyte.reference_range && (
+                      <div className="pt-3 border-t border-slate-50 space-y-1.5 transition-all duration-300">
+                        <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Reference Range</span>
+                        <div className="bg-slate-50/50 p-3 rounded-xl border border-slate-100/50 text-xs font-semibold text-slate-600 leading-relaxed break-words whitespace-pre-line">
+                          {formatReferenceRange(analyte.reference_range)}
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          ))}
         </div>
       </section>
 
@@ -339,6 +407,11 @@ export default function RecordView() {
         <p className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Secure PHR Report</p>
         <p className="text-[10px] text-slate-400 font-medium leading-relaxed px-4 opacity-80">This clinical record is cryptographically verified and visible only to your session.</p>
       </footer>
+
+      {/* Share Modal */}
+      {showShareModal && id && (
+        <ShareModal recordId={parseInt(id, 10)} onClose={() => setShowShareModal(false)} />
+      )}
 
       {/* Delete Confirmation Modal */}
       <AnimatePresence>

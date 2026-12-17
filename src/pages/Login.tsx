@@ -14,7 +14,7 @@ export default function Login() {
   const location = useLocation();
   const { login } = useAuth();
   const isOtpRoute = location.pathname === '/otp';
-  const [authMode, setAuthMode] = useState<'otp' | 'password'>('otp');
+  const [authMode, setAuthMode] = useState<'otp' | 'password'>(isOtpRoute ? 'otp' : 'password');
   const [step, setStep] = useState<'phone' | 'otp'>(isOtpRoute ? 'otp' : 'phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -25,7 +25,8 @@ export default function Login() {
   const [agreed, setAgreed] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
+  const [rememberMe, setRememberMe] = useState(true);
+  const [forgotPasswordFlow, setForgotPasswordFlow] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [confirmationResult, setConfirmationResult] = useState<ConfirmationResult | null>(null);
 
@@ -63,6 +64,10 @@ export default function Login() {
 
   useEffect(() => {
     return () => {
+      if (cooldownTimerRef.current) {
+        clearInterval(cooldownTimerRef.current);
+        cooldownTimerRef.current = null;
+      }
       if ((window as any).recaptchaVerifier) {
         try {
           (window as any).recaptchaVerifier.clear();
@@ -83,7 +88,7 @@ export default function Login() {
     setLoading(true);
     try {
       const response = await authApi.passwordLogin(passwordIdentifier, password);
-      login(response.data.access_token, response.data.refresh_token);
+      login(response.data.access_token, response.data.refresh_token, rememberMe ? 7 : undefined);
       navigate('/');
     } catch (err: any) {
       console.error("Password login error:", err);
@@ -129,15 +134,16 @@ export default function Login() {
         ? `+${digits}`
         : `+91${normalizedTenDigits}`;
 
-      const useMockAuth = import.meta.env.DEV && (
+      const isLocalEnv = import.meta.env.DEV;
+
+      const useMockAuth = isLocalEnv && (
         !import.meta.env.VITE_FIREBASE_API_KEY ||
         import.meta.env.VITE_FIREBASE_API_KEY.includes('your_firebase') ||
         !import.meta.env.VITE_FIREBASE_APP_ID ||
         !firebaseAuth
       );
 
-      if (useMockAuth || (import.meta.env.DEV && (normalizedTenDigits === '9800122899' || normalizedTenDigits === '1231231231'))) {
-        console.log("Using local mock verification flow for dev/test number.");
+      if (useMockAuth || (isLocalEnv && (normalizedTenDigits === '9800122899' || normalizedTenDigits === '1231231231'))) {
         setConfirmationResult({
           verificationId: 'mock-verification-id',
           confirm: async (code: string) => {
@@ -195,6 +201,7 @@ export default function Login() {
     }
 
     autoOtpSentRef.current = true;
+    setAuthMode('otp');
 
     const sendOtpAfterSignup = async () => {
       await handleSendOtpHelper(signupState.phoneNumber as string);
@@ -225,9 +232,14 @@ export default function Login() {
       const idToken = await userCredential.user.getIdToken();
       const response = await authApi.verifyFirebaseToken(idToken);
 
-      login(response.data.access_token, response.data.refresh_token);
+      login(response.data.access_token, response.data.refresh_token, rememberMe ? 7 : undefined);
 
-      if (signupState?.fromSignup) {
+      if (forgotPasswordFlow) {
+        navigate('/set-password', {
+          replace: true,
+          state: { fromForgotPassword: true, firebaseIdToken: idToken },
+        });
+      } else if (signupState?.fromSignup) {
         navigate('/set-password', { replace: true });
       } else {
         navigate('/', { replace: true });
@@ -281,7 +293,11 @@ export default function Login() {
                 {step === 'phone' ? 'Welcome back' : 'Enter your OTP'}
               </h1>
               <p className="text-[10px] text-primary-100 mt-0.5">
-                {step === 'phone' ? 'Sign in with your registered phone number' : `Code sent to ${phoneNumber}`}
+                {step === 'phone'
+                  ? authMode === 'password'
+                    ? 'Sign in with your phone or email'
+                    : 'Sign in with your registered phone number'
+                  : `Code sent to ${phoneNumber}`}
               </p>
             </div>
             <div className="mt-3 flex items-center gap-2">
@@ -296,21 +312,21 @@ export default function Login() {
               <div className="flex border-b border-slate-200 mb-1">
                 <button
                   type="button"
-                  onClick={() => { setAuthMode('otp'); setError(''); }}
-                  className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition-colors ${
-                    authMode === 'otp' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-700'
-                  }`}
-                >
-                  📱 Phone OTP
-                </button>
-                <button
-                  type="button"
                   onClick={() => { setAuthMode('password'); setError(''); }}
                   className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition-colors ${
                     authMode === 'password' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-700'
                   }`}
                 >
                   🔑 Password Login
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setAuthMode('otp'); setError(''); }}
+                  className={`flex-1 py-2 text-xs font-bold text-center border-b-2 transition-colors ${
+                    authMode === 'otp' ? 'border-primary-600 text-primary-700' : 'border-transparent text-slate-500 hover:text-slate-700'
+                  }`}
+                >
+                  📱 Phone OTP
                 </button>
               </div>
             )}
@@ -340,7 +356,21 @@ export default function Login() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-800">Password</label>
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-semibold text-slate-800">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotPasswordFlow(true);
+                        setAuthMode('otp');
+                        setStep('phone');
+                        setError('');
+                      }}
+                      className="text-[11px] font-semibold text-primary-700 hover:text-primary-800"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                   <div className="relative">
                     <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-primary-500" />
                     <input
@@ -386,6 +416,8 @@ export default function Login() {
                     </span>
                   </label>
                 </div>
+
+                <RememberMeCheckbox checked={rememberMe} onChange={setRememberMe} />
 
                 <button
                   type="submit"
@@ -519,38 +551,7 @@ export default function Login() {
                   </div>
                 </div>
 
-                {/* ── Remember Me ── */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                    <div className="relative flex items-center">
-                      <input
-                        id="remember-me"
-                        type="checkbox"
-                        checked={rememberMe}
-                        onChange={(e) => setRememberMe(e.target.checked)}
-                        className="sr-only"
-                      />
-                      <div
-                        onClick={() => setRememberMe((v: boolean) => !v)}
-                        className={`w-4 h-4 rounded flex items-center justify-center border transition-all duration-200 cursor-pointer ${
-                          rememberMe
-                            ? 'bg-primary-700 border-primary-700'
-                            : 'bg-white border-slate-300 hover:border-primary-400'
-                        }`}
-                      >
-                        {rememberMe && (
-                          <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 12 12">
-                            <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                          </svg>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-primary-600" />
-                      <span className="text-xs font-semibold text-slate-700">Remember me</span>
-                    </div>
-                  </label>
-                </div>
+                <RememberMeCheckbox checked={rememberMe} onChange={setRememberMe} />
 
                 <button
                   type="submit"
@@ -600,6 +601,46 @@ export default function Login() {
       
       {showTerms && <TermsModal onClose={() => setShowTerms(false)} />}
       {showPrivacy && <PrivacyModal onClose={() => setShowPrivacy(false)} />}
+    </div>
+  );
+}
+
+function RememberMeCheckbox({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <label className="flex items-center gap-2.5 cursor-pointer select-none">
+        <div className="relative flex items-center">
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => onChange(e.target.checked)}
+            className="sr-only"
+          />
+          <div
+            className={`w-4 h-4 rounded flex items-center justify-center border transition-all duration-200 ${
+              checked
+                ? 'bg-primary-700 border-primary-700'
+                : 'bg-white border-slate-300 hover:border-primary-400'
+            }`}
+          >
+            {checked && (
+              <svg className="w-2.5 h-2.5 text-white" fill="none" viewBox="0 0 12 12">
+                <path d="M2 6l3 3 5-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <ShieldCheck className="w-3.5 h-3.5 text-primary-600" />
+          <span className="text-xs font-semibold text-slate-700">Remember me</span>
+        </div>
+      </label>
     </div>
   );
 }

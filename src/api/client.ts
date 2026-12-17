@@ -29,7 +29,7 @@ let lastAuthFailureRedirectAt = 0;
 
 const redirectToLoginWithoutReload = () => {
   const path = window.location.pathname;
-  if (path === '/login' || path === '/signup') {
+  if (path === '/login' || path === '/signup' || path.startsWith('/checkin')) {
     return;
   }
 
@@ -53,6 +53,7 @@ export const __setAuthFailureRedirectForTests = (handler: () => void) => {
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  timeout: 20000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -72,15 +73,47 @@ apiClient.interceptors.request.use(
   }
 );
 
+let isRefreshing = false;
+let refreshSubscribers: Array<{
+  resolve: (token: string) => void;
+  reject: (err: unknown) => void;
+}> = [];
+
+const notifyRefreshSubscribers = (token: string | null, err?: unknown) => {
+  refreshSubscribers.forEach(({ resolve, reject }) => {
+    if (token) {
+      resolve(token);
+    } else {
+      reject(err);
+    }
+  });
+  refreshSubscribers = [];
+};
+
 // Response interceptor for token refresh
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
-    const originalRequest = error.config as InternalAxiosRequestConfig & { _retry?: boolean };
+    const originalRequest = error.config as (InternalAxiosRequestConfig & { _retry?: boolean }) | undefined;
     const isRefreshRequest = originalRequest?.url?.includes(REFRESH_ENDPOINT);
 
-    if (error.response?.status === 401 && !originalRequest._retry && !isRefreshRequest) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isRefreshRequest) {
+      if (isRefreshing) {
+        return new Promise((resolve, reject) => {
+          refreshSubscribers.push({
+            resolve: (newToken: string) => {
+              if (originalRequest.headers) {
+                originalRequest.headers.Authorization = `Bearer ${newToken}`;
+              }
+              resolve(apiClient(originalRequest));
+            },
+            reject,
+          });
+        });
+      }
+
       originalRequest._retry = true;
+      isRefreshing = true;
 
       try {
         const refreshToken = getStorageItem('refresh_token');
@@ -88,14 +121,20 @@ apiClient.interceptors.response.use(
           throw new Error('No refresh token available');
         }
 
-        const response = await axios.post(`${API_BASE_URL}/api/v1/auth/refresh`, {
-          refresh_token: refreshToken,
-        });
+        const response = await axios.post(
+          `${API_BASE_URL}/api/v1/auth/refresh`,
+          { refresh_token: refreshToken },
+          { timeout: 15000 }
+        );
 
         const { access_token, refresh_token: newRefreshToken } = response.data;
-        
+
         setStorageItem('access_token', access_token);
-        setStorageItem('refresh_token', newRefreshToken);
+        if (newRefreshToken) {
+          setStorageItem('refresh_token', newRefreshToken);
+        }
+
+        notifyRefreshSubscribers(access_token);
 
         if (originalRequest.headers) {
           originalRequest.headers.Authorization = `Bearer ${access_token}`;
@@ -103,10 +142,14 @@ apiClient.interceptors.response.use(
 
         return apiClient(originalRequest);
       } catch (refreshError) {
+        notifyRefreshSubscribers(null, refreshError);
         removeStorageItem('access_token');
         removeStorageItem('refresh_token');
+        removeStorageItem('active_profile_id');
         onAuthFailureRedirect();
         return Promise.reject(refreshError);
+      } finally {
+        isRefreshing = false;
       }
     }
 
@@ -139,8 +182,11 @@ export const authApi = {
   passwordLogin: (identifier: string, password: string) =>
     apiClient.post('/api/v1/auth/login-password', { identifier, password }),
 
-  setPassword: (password: string) =>
-    apiClient.post('/api/v1/auth/set-password', { password }),
+  setPassword: (password: string, firebaseIdToken?: string) =>
+    apiClient.post('/api/v1/auth/set-password', {
+      password,
+      ...(firebaseIdToken ? { firebase_id_token: firebaseIdToken } : {}),
+    }),
 
 
   // OTP Authentication Flow
@@ -250,9 +296,20 @@ export const recordsApi = {
   delete: (id: string) => apiClient.delete(`/api/v1/records/${id}`),
 };
 
+export interface ExtractedAnalytePayload {
+  analyte_name: string;
+  value: string;
+  numeric_value?: number | null;
+  unit?: string | null;
+  reference_range?: string | null;
+  status?: string;
+}
+
 export const ocrApi = {
-  extract: (recordId: string) =>
-    apiClient.post(`/api/v1/ocr/extract/${recordId}`),
+  extract: (recordId: string, asyncMode = false) =>
+    apiClient.post(`/api/v1/ocr/extract/${recordId}`, undefined, {
+      params: asyncMode ? { async_mode: true } : undefined,
+    }),
   
   get: (recordId: string) => apiClient.get(`/api/v1/ocr/${recordId}`),
 
@@ -265,6 +322,7 @@ export const ocrApi = {
       source_facility?: string;
       source_doctor?: string;
       confirmed_tags: string[];
+      analytes?: ExtractedAnalytePayload[];
     }
   ) => apiClient.post(`/api/v1/ocr/${recordId}/confirm`, payload),
 };
@@ -280,5 +338,44 @@ export const ocrApi = {
   getLinkedBills: (profileId?: string) => apiClient.get('/api/v1/linked/lims/bills', { params: profileId ? { profile_id: profileId } : undefined }),
   getAnalyteHistory: (profileId?: string) => apiClient.get('/api/v1/linked/lims/analyte-history', { params: profileId ? { profile_id: profileId } : undefined }),
 };
- 
- export default apiClient;
+
+export const abhaApi = {
+  getProfile: (profileId: string | number) =>
+    apiClient.get(`/api/v1/abha/profile/${profileId}`),
+  link: (payload: { profile_id: number; abha_address: string; abha_number?: string }) =>
+    apiClient.post('/api/v1/abha/link', payload),
+  unlink: (profileId: string | number) =>
+    apiClient.delete(`/api/v1/abha/link/${profileId}`),
+  listConsents: (profileId: string | number) =>
+    apiClient.get(`/api/v1/abha/consents/${profileId}`),
+  createConsent: (payload: {
+    profile_id: number;
+    hiu_name: string;
+    purpose?: string;
+    hi_types?: string[];
+    date_from: string;
+    date_to: string;
+    duration_hours?: number;
+  }) => apiClient.post('/api/v1/abha/consents', payload),
+  revokeConsent: (consentId: number) =>
+    apiClient.post(`/api/v1/abha/consents/${consentId}/revoke`),
+};
+
+export const checkinApi = {
+  getLabInfo: (orgId: number) =>
+    apiClient.get('/api/v1/checkin/lab-info', { params: { org_id: orgId } }),
+  checkPhoneStatus: (phoneNumber: string) =>
+    apiClient.get('/api/v1/checkin/phone-status', { params: { phone_number: phoneNumber } }),
+  submit: (payload: {
+    organization_id: number;
+    profile_id?: number;
+    first_name?: string;
+    last_name?: string;
+    gender?: string;
+    age_years?: number;
+    date_of_birth?: string;
+    relationship?: string;
+  }) => apiClient.post('/api/v1/checkin/submit', payload),
+};
+
+export default apiClient;
