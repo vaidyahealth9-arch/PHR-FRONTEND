@@ -140,7 +140,7 @@ export default function Notifications() {
   };
 
   return (
-    <div className="py-5 pb-28 space-y-5 sm:space-y-6 font-inter">
+    <div className="py-4 pb-6 space-y-4 sm:space-y-5 font-inter">
       {/* Header */}
       <header className="flex items-center gap-3">
         <BackButton />

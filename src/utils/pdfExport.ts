@@ -62,8 +62,11 @@ export const exportTrendsToPdf = async (elementId: string, patientName: string) 
     
     pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight, undefined, 'FAST');
 
-    const dateStr = new Date().toISOString().split('T')[0];
-    pdf.save(`Trend_Report_${patientName.replace(/\s+/g, '_')}_${dateStr}.pdf`);
+    const now = new Date();
+    const dateStr = now.toISOString().split('T')[0];
+    const timeStr = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+    const safeName = patientName.trim().replace(/[^A-Za-z0-9._-]+/g, '_').replace(/^_+|_+$/g, '') || 'Patient';
+    pdf.save(`BiomarkerTrends_${safeName}_${dateStr}_${timeStr}.pdf`);
   } finally {
     // Restore original styles
     container.style.cssText = originalStyle;

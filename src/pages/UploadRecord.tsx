@@ -5,12 +5,13 @@ import {
   Upload, 
   Check, 
   TrendingUp,
-  ChevronRight,
   AlertCircle,
   User
 } from 'lucide-react';
 import { useConfirmOCR, useExtractOCR, useProfiles, useUploadRecord } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
+import { ocrApi } from '../api/client';
+import { compressImageIfNeeded } from '../utils/imageCompression';
 import BackButton from '../components/BackButton';
 import { getStorageItem } from '../utils/storage';
 
@@ -18,13 +19,6 @@ export default function UploadRecord() {
   const navigate = useNavigate();
   const { activeProfileId } = useActiveProfile();
 
-  const formatTwoDecimals = (value: string | number): string => {
-    const parsed = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(parsed)) {
-      return String(value);
-    }
-    return parsed.toFixed(2);
-  };
   const { data: profilesList } = useProfiles();
   const uploadMutation = useUploadRecord();
   const extractMutation = useExtractOCR();
@@ -89,12 +83,24 @@ export default function UploadRecord() {
     e.preventDefault();
     if (!file) return;
 
+    const maxBytes = 15 * 1024 * 1024;
+    const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp']);
+    if (file.size > maxBytes) {
+      setErrorMessage('File exceeds the 15 MB maximum upload limit.');
+      return;
+    }
+    if (file.type && !allowedTypes.has(file.type)) {
+      setErrorMessage('Only PDF, JPEG, PNG, and WEBP files are supported.');
+      return;
+    }
+
     setErrorMessage(null);
+    const fileToUpload = await compressImageIfNeeded(file);
     const formDataToSend = new FormData();
-    formDataToSend.append('file', file);
+    formDataToSend.append('file', fileToUpload);
     formDataToSend.append('profile_id', formData.profile_id);
     formDataToSend.append('record_type', formData.record_type);
-    formDataToSend.append('title', formData.title);
+    formDataToSend.append('title', formData.title.trim() || file.name);
 
     try {
       const uploadResponse = await uploadMutation.mutateAsync(formDataToSend);
@@ -102,13 +108,36 @@ export default function UploadRecord() {
       setUploadedRecordId(recordId);
 
       const extractResponse = await extractMutation.mutateAsync(recordId);
-      setOcrResult(extractResponse.data);
-      setConfirmedTags(extractResponse.data.extracted_tags || []);
-      // Only show analytes if actually extracted — no hardcoded dummy data
-      const extractedAnalytes = extractResponse.data.analytes || extractResponse.data.extracted_analytes || [];
-      setAnalytes(extractedAnalytes);
-    } catch {
-      setErrorMessage('Upload failed. Please check the file and try again.');
+      let finalOcr = extractResponse.data;
+
+      // Poll if backend returned async processing status
+      let attempts = 0;
+      while (
+        finalOcr &&
+        (finalOcr.status === 'processing' || finalOcr.status === 'pending') &&
+        attempts < 20
+      ) {
+        await new Promise((r) => window.setTimeout(r, 1500));
+        const pollRes = await ocrApi.get(recordId);
+        finalOcr = pollRes.data;
+        attempts += 1;
+      }
+
+      setOcrResult(finalOcr);
+      setConfirmedTags(finalOcr.extracted_tags || []);
+      const extractedAnalytes = finalOcr.analytes || finalOcr.extracted_analytes || [];
+      setAnalytes(
+        extractedAnalytes.map((a: any) => ({
+          analyte_name: a.analyte_name || a.name || '',
+          value: String(a.value ?? ''),
+          unit: a.unit || '',
+          reference_range: a.reference_range || '',
+          status: a.status || 'normal',
+        }))
+      );
+    } catch (err: any) {
+      const apiMsg = err?.response?.data?.error?.message || err?.response?.data?.detail?.message;
+      setErrorMessage(apiMsg || 'Upload failed. Please check the file and try again.');
     }
   };
 
@@ -124,6 +153,19 @@ export default function UploadRecord() {
           source_facility: ocrResult.extracted_source_facility,
           source_doctor: ocrResult.extracted_source_doctor,
           confirmed_tags: confirmedTags,
+          ...(analytes.length > 0
+            ? {
+                analytes: analytes
+                  .filter((a: any) => (a.analyte_name || '').trim() && String(a.value ?? '').trim())
+                  .map((a: any) => ({
+                    analyte_name: String(a.analyte_name).trim(),
+                    value: String(a.value).trim(),
+                    unit: a.unit ? String(a.unit).trim() : null,
+                    reference_range: a.reference_range ? String(a.reference_range).trim() : null,
+                    status: a.status || 'normal',
+                  })),
+              }
+            : {}),
         },
       });
       navigate('/records');
@@ -136,7 +178,7 @@ export default function UploadRecord() {
   const selectedProfile = profilesList?.find((p: any) => String(p.id) === String(formData.profile_id));
 
   return (
-    <div className="w-full px-4 sm:px-6 py-6 pb-32 space-y-6">
+    <div className="w-full py-4 pb-6 space-y-4 sm:space-y-5">
       {/* Navigation Header */}
       <header className="flex items-center gap-3">
         <BackButton />
@@ -253,17 +295,64 @@ export default function UploadRecord() {
 
               {analytes.length > 0 ? (
                 <div className="space-y-2.5">
-                  {analytes.map((item: any, id: number) => (
-                    <div key={id} className="bg-white/10 rounded-2xl p-4 border border-white/10 flex items-center justify-between">
-                      <div>
-                        <p className="text-[9px] font-black text-primary-200 uppercase tracking-[0.2em] mb-1">{item.name}</p>
-                        <div className="flex items-baseline gap-2">
-                          <span className="text-lg font-black">{formatTwoDecimals(item.value)}</span>
-                          <span className="text-[9px] font-bold opacity-50 uppercase">{item.unit}</span>
+                  {analytes.map((item: any, idx: number) => (
+                    <div key={idx} className="bg-white/10 rounded-2xl p-3 border border-white/10 space-y-2">
+                      <div className="grid grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={item.analyte_name || ''}
+                          onChange={(e) =>
+                            setAnalytes((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, analyte_name: e.target.value } : row))
+                            )
+                          }
+                          placeholder="Parameter name"
+                          className="bg-white/90 text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5"
+                        />
+                        <div className="flex gap-1.5">
+                          <input
+                            type="text"
+                            value={item.value || ''}
+                            onChange={(e) =>
+                              setAnalytes((prev) =>
+                                prev.map((row, i) => (i === idx ? { ...row, value: e.target.value } : row))
+                              )
+                            }
+                            placeholder="Value"
+                            className="w-full bg-white/90 text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5"
+                          />
+                          <input
+                            type="text"
+                            value={item.unit || ''}
+                            onChange={(e) =>
+                              setAnalytes((prev) =>
+                                prev.map((row, i) => (i === idx ? { ...row, unit: e.target.value } : row))
+                              )
+                            }
+                            placeholder="Unit"
+                            className="w-20 bg-white/90 text-slate-900 text-xs rounded-lg px-2 py-1.5"
+                          />
                         </div>
                       </div>
-                      <div className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center text-primary-200">
-                        <ChevronRight size={16} />
+                      <div className="flex items-center justify-between gap-2">
+                        <input
+                          type="text"
+                          value={item.reference_range || ''}
+                          onChange={(e) =>
+                            setAnalytes((prev) =>
+                              prev.map((row, i) => (i === idx ? { ...row, reference_range: e.target.value } : row))
+                            )
+                          }
+                          placeholder="Printed ref range (e.g. 13.0 - 17.0)"
+                          className="flex-1 bg-white/85 text-slate-800 text-[11px] rounded-lg px-2.5 py-1"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setAnalytes((prev) => prev.filter((_, i) => i !== idx))}
+                          className="text-[11px] font-bold text-rose-200 hover:text-white px-2 py-1"
+                        >
+                          Remove
+                        </button>
                       </div>
                     </div>
                   ))}
@@ -271,10 +360,22 @@ export default function UploadRecord() {
               ) : (
                 <div className="bg-white/10 rounded-2xl p-4 border border-white/10 text-center">
                   <p className="text-xs font-semibold text-primary-100 opacity-80">
-                    File uploaded. Confirm below to save to your records.
+                    File uploaded. Add parameters below or confirm to save to your records.
                   </p>
                 </div>
               )}
+              <button
+                type="button"
+                onClick={() =>
+                  setAnalytes((prev) => [
+                    ...prev,
+                    { analyte_name: '', value: '', unit: '', reference_range: '', status: 'normal' },
+                  ])
+                }
+                className="w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-colors"
+              >
+                + Add Parameter Row
+              </button>
             </div>
           </div>
 

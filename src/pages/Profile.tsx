@@ -22,6 +22,7 @@ import { useCreateProfile, useProfiles, useRecords } from '../hooks/useApi';
 import { authApi, profilesApi } from '../api/client';
 import { useActiveProfile } from '../context/ProfileContext';
 import PageHeader from '../components/PageHeader';
+import { AbhaCard } from '../components/AbhaCard';
 
 interface UserProfile {
   id: number;
@@ -298,7 +299,7 @@ export default function Profile() {
     <motion.div 
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
-      className="py-4 pb-24 space-y-4 sm:space-y-5"
+      className="py-4 pb-6 space-y-4 sm:space-y-5"
     >
       {/* Error Alert */}
       <AnimatePresence>
@@ -490,6 +491,9 @@ export default function Profile() {
           )}
         </div>
       </section>
+
+      {/* ABHA / ABDM Health ID */}
+      <AbhaCard profileId={activeProfileId} />
 
       {/* Account Information */}
       <section className="space-y-4">

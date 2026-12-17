@@ -24,15 +24,25 @@ export function useAuth() {
 
   const checkAuth = () => {
     const token = getStorageItem('access_token');
+    const expiryRaw = localStorage.getItem(EXPIRY_KEY);
+    if (token && expiryRaw) {
+      const expiryMs = Number(expiryRaw);
+      if (Number.isFinite(expiryMs) && Date.now() > expiryMs) {
+        removeStorageItem('access_token');
+        removeStorageItem('refresh_token');
+        removeStorageItem('active_profile_id');
+        localStorage.removeItem(EXPIRY_KEY);
+        setIsAuthenticated(false);
+        setLoading(false);
+        return;
+      }
+    }
     setIsAuthenticated(!!token);
     setLoading(false);
   };
 
   const login = (accessToken: string, refreshToken: string, rememberDays?: number) => {
-    console.log('useAuth.login called with tokens');
-    console.log('Access token:', accessToken?.substring(0, 20) + '...');
-    
-    // Save to localStorage FIRST
+    // Save to storage FIRST
     setStorageItem('access_token', accessToken);
     if (refreshToken) {
       setStorageItem('refresh_token', refreshToken);
@@ -43,6 +53,8 @@ export function useAuth() {
     if (rememberDays) {
       const expiryMs = Date.now() + rememberDays * 24 * 60 * 60 * 1000;
       localStorage.setItem(EXPIRY_KEY, String(expiryMs));
+    } else {
+      localStorage.removeItem(EXPIRY_KEY);
     }
 
     setIsAuthenticated(true);
@@ -63,6 +75,8 @@ export function useAuth() {
 
     removeStorageItem('access_token');
     removeStorageItem('refresh_token');
+    removeStorageItem('active_profile_id');
+    localStorage.removeItem(EXPIRY_KEY);
     setIsAuthenticated(false);
     setUser(null);
     queryClient.clear();

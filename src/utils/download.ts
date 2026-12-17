@@ -19,6 +19,23 @@ const blobToBase64 = (blob: Blob): Promise<string> => {
 };
 
 /**
+ * Extracts a filename from an HTTP Content-Disposition header, falling back when absent.
+ */
+export const extractFilenameFromDisposition = (
+  headers: Record<string, unknown> | undefined,
+  fallback: string
+): string => {
+  const raw = headers?.['content-disposition'];
+  const disposition = typeof raw === 'string'
+    ? raw
+    : Array.isArray(raw) && raw.length > 0
+      ? String(raw[0])
+      : '';
+  const match = disposition.match(/filename="?([^";]+)"?/i);
+  return match && match[1] ? match[1].trim() : fallback;
+};
+
+/**
  * Downloads a file. On Web, triggers standard browser anchor download.
  * On Native Mobile (Capacitor), saves the file to the Cache directory and opens the native Share sheet.
  */

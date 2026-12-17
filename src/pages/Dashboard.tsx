@@ -169,7 +169,7 @@ export default function Dashboard() {
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="py-3 pb-20 space-y-3 sm:space-y-5"
+      className="py-4 pb-6 space-y-4 sm:space-y-5"
     >
       {/* Unified Header */}
       <PageHeader

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { authApi, limsApi } from '../api/client';
 import { useProfiles, useRecords } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
-import { downloadFile } from '../utils/download';
+import { downloadFile, extractFilenameFromDisposition } from '../utils/download';
 import PageHeader from '../components/PageHeader';
 import ProfileSwitcher from '../components/ProfileSwitcher';
 import EmptyState from '../components/EmptyState';
@@ -30,6 +30,20 @@ export default function Records() {
   const [openingReportId, setOpeningReportId] = useState<number | null>(null);
   const [openingType, setOpeningType] = useState<'regular' | 'smart' | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [recordTypeFilter, setRecordTypeFilter] = useState<string>('all');
+  const [fromDate, setFromDate] = useState<string>('');
+  const [toDate, setToDate] = useState<string>('');
+  const [page, setPage] = useState<number>(1);
+  const pageSize = 20;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchQuery.trim());
+      setPage(1);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
 
   const realtimePollMs = Number(import.meta.env.VITE_REALTIME_POLL_MS || '20000');
   const validActiveProfileId =
@@ -37,7 +51,16 @@ export default function Records() {
 
   const recordsQuery = useRecords(
     validActiveProfileId,
-    { page: 1, page_size: 50, sort_by: 'date', sort_order: 'desc' },
+    {
+      page,
+      page_size: pageSize,
+      search: debouncedSearch || undefined,
+      record_type: recordTypeFilter !== 'all' ? recordTypeFilter : undefined,
+      from_date: fromDate || undefined,
+      to_date: toDate || undefined,
+      sort_by: 'date',
+      sort_order: 'desc',
+    },
     { refetchIntervalMs: realtimePollMs }
   );
 
@@ -69,20 +92,21 @@ export default function Records() {
     fetchBills();
   }, [validActiveProfileId]);
 
-  const allRecords: any[] = recordsQuery.data?.items || [];
+  const records: any[] = recordsQuery.data?.items || [];
   const recordsTotal = recordsQuery.data?.total ?? 0;
+  const totalPages = recordsQuery.data?.total_pages ?? 1;
+  const allRecords = records;
 
-  // Client-side search filter
-  const records = useMemo(() => {
-    if (!searchQuery.trim()) return allRecords;
-    const q = searchQuery.toLowerCase();
-    return allRecords.filter((r: any) => {
-      const names = (r.test_names || []).join(' ').toLowerCase();
-      const lab = (r.lab_name || '').toLowerCase();
-      const id = (r.display_id || '').toLowerCase();
-      return names.includes(q) || lab.includes(q) || id.includes(q);
-    });
-  }, [allRecords, searchQuery]);
+  const hasActiveFilters = !!(debouncedSearch || recordTypeFilter !== 'all' || fromDate || toDate);
+
+  const clearFilters = () => {
+    setSearchQuery('');
+    setDebouncedSearch('');
+    setRecordTypeFilter('all');
+    setFromDate('');
+    setToDate('');
+    setPage(1);
+  };
 
   const limsRecords = records.filter((r: any) => r.metadata?.source === 'lims');
   const otherRecords = records.filter((r: any) => r.metadata?.source !== 'lims');
@@ -104,7 +128,11 @@ export default function Records() {
         realLimsId, type, true, validActiveProfileId || undefined
       );
       const blob = new Blob([response.data], { type: 'application/pdf' });
-      await downloadFile(blob, `report-${realLimsId}-${type}.pdf`);
+      const filename = extractFilenameFromDisposition(
+        response.headers as Record<string, unknown>,
+        `LabReport_${realLimsId}_${type}.pdf`
+      );
+      await downloadFile(blob, filename);
     } catch {
       alert('PDF not available yet. Please try again shortly.');
     } finally {
@@ -131,7 +159,7 @@ export default function Records() {
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="py-3 pb-20 space-y-3"
+      className="py-4 pb-6 space-y-4 sm:space-y-5"
     >
       {/* Unified Header */}
       <PageHeader
@@ -174,8 +202,8 @@ export default function Records() {
         </div>
       )}
 
-      {/* Search Bar */}
-      {allRecords.length > 0 && (
+      {/* Search & Server-Side Filters */}
+      <div className="space-y-2">
         <div className="relative">
           <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
           <input
@@ -194,14 +222,51 @@ export default function Records() {
             </button>
           )}
         </div>
-      )}
+        <div className="grid grid-cols-3 gap-2">
+          <select
+            value={recordTypeFilter}
+            onChange={(e) => {
+              setRecordTypeFilter(e.target.value);
+              setPage(1);
+            }}
+            className="input rounded-xl text-xs py-1.5"
+            aria-label="Filter by record category"
+          >
+            <option value="all">All Types</option>
+            <option value="lab_report">Lab Reports</option>
+            <option value="prescription">Prescriptions</option>
+            <option value="discharge_summary">Discharge</option>
+            <option value="imaging">Imaging</option>
+          </select>
+          <input
+            type="date"
+            value={fromDate}
+            onChange={(e) => {
+              setFromDate(e.target.value);
+              setPage(1);
+            }}
+            className="input rounded-xl text-xs py-1.5"
+            aria-label="From date"
+          />
+          <input
+            type="date"
+            value={toDate}
+            onChange={(e) => {
+              setToDate(e.target.value);
+              setPage(1);
+            }}
+            className="input rounded-xl text-xs py-1.5"
+            aria-label="To date"
+          />
+        </div>
+      </div>
 
       {/* Records List */}
       <section className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
-          <p className="section-label mb-0">{searchQuery ? 'Search Results' : 'Health Records'}</p>
+          <p className="section-label mb-0">{hasActiveFilters ? 'Filtered Results' : 'Health Records'}</p>
           <span className="text-[10px] font-semibold text-slate-400">
-            {searchQuery ? `${records.length} of ${allRecords.length}` : `${allRecords.length} total`}
+            {recordsTotal} total{totalPages > 1 ? ` · Page ${page}/${totalPages}` : ''}
           </span>
         </div>
 
@@ -212,15 +277,15 @@ export default function Records() {
         ) : records.length === 0 ? (
           <EmptyState
             icon={<FileText size={24} />}
-            title={searchQuery ? 'No matching records' : 'No health records found'}
-            subtitle={searchQuery ? 'Try a different search term.' : 'Upload a document or connect your lab.'}
+            title={hasActiveFilters ? 'No matching records' : 'No health records found'}
+            subtitle={hasActiveFilters ? 'Try adjusting your search or filters.' : 'Upload a document or connect your lab.'}
             action={
-              searchQuery ? (
+              hasActiveFilters ? (
                 <button
-                  onClick={() => setSearchQuery('')}
+                  onClick={clearFilters}
                   className="text-xs font-semibold text-primary-700 hover:text-primary-800"
                 >
-                  Clear search
+                  Clear filters
                 </button>
               ) : undefined
             }
@@ -339,6 +404,30 @@ export default function Records() {
                 </Link>
               );
             })}
+          </div>
+        )}
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-between pt-2">
+            <button
+              type="button"
+              disabled={page <= 1 || recordsQuery.isFetching}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              className="btn btn-secondary px-3 py-1.5 text-xs rounded-xl disabled:opacity-50"
+            >
+              Previous
+            </button>
+            <span className="text-xs font-semibold text-slate-500">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page >= totalPages || recordsQuery.isFetching}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              className="btn btn-secondary px-3 py-1.5 text-xs rounded-xl disabled:opacity-50"
+            >
+              Next
+            </button>
           </div>
         )}
       </section>

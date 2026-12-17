@@ -41,7 +41,7 @@ export default function Billing() {
   const validActiveProfileId =
     activeProfileId && profiles.some((p) => p.id === activeProfileId) ? activeProfileId : '';
 
-  const { data: bills = [], isLoading: loading, refetch } = useQuery<BillData[]>({
+  const { data: bills = [], isLoading: loading, isError, refetch } = useQuery<BillData[]>({
     queryKey: ['bills', validActiveProfileId],
     queryFn: async () => {
       const res = await limsApi.getLinkedBills(validActiveProfileId || undefined);
@@ -50,7 +50,7 @@ export default function Billing() {
     enabled: !!validActiveProfileId,
   });
 
-  const error = null;
+  const error = isError ? 'Failed to load billing statements. Please try again.' : null;
   const fetchBills = () => { refetch(); };
 
   const totalBilled = bills.reduce((sum, b) => sum + (b.netAmount || 0), 0);
@@ -67,7 +67,7 @@ export default function Billing() {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="py-3 pb-20 space-y-3"
+      className="py-4 pb-6 space-y-4 sm:space-y-5"
     >
       {/* Unified Header */}
       <PageHeader

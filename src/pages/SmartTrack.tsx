@@ -20,7 +20,7 @@ export default function SmartTrack() {
   const validActiveProfileId =
     activeProfileId && profiles.some((p) => p.id === activeProfileId) ? activeProfileId : '';
 
-  const { data: historyData, isLoading } = useAnalyteHistory(
+  const { data: historyData, isLoading, isError, refetch } = useAnalyteHistory(
     validActiveProfileId || undefined,
     !!validActiveProfileId
   );
@@ -49,7 +49,10 @@ export default function SmartTrack() {
       };
     }).filter((group: any) => group.analytes.length > 0);
   }, [historyData]);
-  const activeProfile = profilesList?.find((p: any) => p.is_primary) || profilesList?.[0];
+  const activeProfile =
+    profilesList?.find((p: any) => String(p.id) === String(validActiveProfileId)) ||
+    profilesList?.find((p: any) => p.is_primary) ||
+    profilesList?.[0];
   const patientName = activeProfile?.full_name || 'Patient';
 
   const handleExportPdf = async () => {
@@ -87,7 +90,7 @@ export default function SmartTrack() {
     : undefined;
 
   return (
-    <div className="py-4 pb-24 space-y-4 sm:space-y-5 print:pb-4 print:space-y-4">
+    <div className="py-4 pb-6 space-y-4 sm:space-y-5 print:pb-4 print:space-y-4">
       {/* Unified Header */}
       <PageHeader
         icon={<Activity size={22} strokeWidth={2} />}
@@ -115,7 +118,18 @@ export default function SmartTrack() {
 
       {/* Test Groups */}
       <div className="space-y-5 print:space-y-4">
-        {tests.length === 0 ? (
+        {isError ? (
+          <div className="glass-panel p-6 rounded-2xl border border-rose-200 bg-rose-50/60 text-center space-y-3">
+            <p className="text-sm font-bold text-rose-700">Failed to load biomarker trends.</p>
+            <button
+              type="button"
+              onClick={() => refetch()}
+              className="btn btn-secondary h-9 px-5 text-xs font-bold uppercase"
+            >
+              Retry
+            </button>
+          </div>
+        ) : tests.length === 0 ? (
           <EmptyState
             icon={<Activity size={24} />}
             title="No tracking data available"
