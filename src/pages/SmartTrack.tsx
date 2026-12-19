@@ -6,7 +6,6 @@ import AnalyteHistoryCard, { AnalyteHistoryData } from '../components/AnalyteHis
 import { motion } from 'framer-motion';
 import { exportTrendsToPdf } from '../utils/pdfExport';
 import TrendReportPdf from '../components/TrendReportPdf';
-import PageHeader from '../components/PageHeader';
 import ProfileSwitcher from '../components/ProfileSwitcher';
 import EmptyState from '../components/EmptyState';
 
@@ -14,6 +13,15 @@ interface TestGroup {
   test_name: string;
   analytes: AnalyteHistoryData[];
 }
+
+type TimeRange = '3M' | '6M' | '1Y' | 'ALL';
+
+const RANGE_MONTHS: Record<TimeRange, number | null> = {
+  '3M': 3,
+  '6M': 6,
+  '1Y': 12,
+  ALL: null,
+};
 
 export default function SmartTrack() {
   const { profiles, activeProfileId } = useActiveProfile();
@@ -26,29 +34,38 @@ export default function SmartTrack() {
   );
   const { data: profilesList } = useProfiles();
   const [exporting, setExporting] = useState(false);
+  const [timeRange, setTimeRange] = useState<TimeRange>('ALL');
 
   const tests: TestGroup[] = useMemo(() => {
     if (!historyData?.tests) return [];
-    return historyData.tests.map((group: any) => {
-      const filteredAnalytes = group.analytes.map((analyte: any) => {
-        const filteredHistory = analyte.history || [];
-        const currentPoint = filteredHistory[0] || null;
-        const previousPoint = filteredHistory[1] || null;
+    const months = RANGE_MONTHS[timeRange];
+    const cutoff = months ? Date.now() - months * 30 * 24 * 60 * 60 * 1000 : null;
 
-        return {
-          ...analyte,
-          current_value: currentPoint ? currentPoint.value : '0',
-          previous_value: previousPoint ? previousPoint.value : null,
-          history: filteredHistory,
-        };
-      }).filter((analyte: any) => analyte.history.length > 0);
+    return historyData.tests
+      .map((group: any) => {
+        const filteredAnalytes = group.analytes
+          .map((analyte: any) => {
+            const rawHistory = analyte.history || [];
+            const filteredHistory = cutoff
+              ? rawHistory.filter((pt: any) => new Date(pt.date).getTime() >= cutoff)
+              : rawHistory;
+            const currentPoint = filteredHistory[0] || null;
+            const previousPoint = filteredHistory[1] || null;
 
-      return {
-        ...group,
-        analytes: filteredAnalytes,
-      };
-    }).filter((group: any) => group.analytes.length > 0);
-  }, [historyData]);
+            return {
+              ...analyte,
+              current_value: currentPoint ? currentPoint.value : '0',
+              previous_value: previousPoint ? previousPoint.value : null,
+              history: filteredHistory,
+            };
+          })
+          .filter((analyte: any) => analyte.history.length > 0);
+
+        return { ...group, analytes: filteredAnalytes };
+      })
+      .filter((group: any) => group.analytes.length > 0);
+  }, [historyData, timeRange]);
+
   const activeProfile =
     profilesList?.find((p: any) => String(p.id) === String(validActiveProfileId)) ||
     profilesList?.find((p: any) => p.is_primary) ||
@@ -76,56 +93,79 @@ export default function SmartTrack() {
 
   if (isLoading) {
     return (
-      <div className="flex h-full items-center justify-center p-4">
-        <Loader2 className="w-8 h-8 text-primary-700 animate-spin" />
+      <div className="flex h-full items-center justify-center p-12">
+        <Loader2 className="w-8 h-8 animate-spin" style={{ color: 'var(--phr-brand)' }} />
       </div>
     );
   }
 
-  const headerStats = tests.length > 0
-    ? [
-        { label: 'Biomarkers', value: String(totalAnalytes) },
-        { label: outOfRange > 0 ? 'Alerts' : 'All Normal', value: String(outOfRange) },
-      ]
-    : undefined;
-
   return (
-    <div className="py-4 pb-6 space-y-4 sm:space-y-5 print:pb-4 print:space-y-4">
-      {/* Unified Header */}
-      <PageHeader
-        icon={<Activity size={22} strokeWidth={2} />}
-        title="Health Trends"
-        subtitle="Biomarker history from your connected lab"
-        stats={headerStats}
-        action={
-          tests.length > 0 ? (
-            <button
-              onClick={handleExportPdf}
-              disabled={exporting}
-              className="w-10 h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center border border-white/20 shadow-soft active:scale-95 transition-all disabled:opacity-60 print:hidden"
-              title="Export all trends as PDF"
-            >
-              {exporting ? <Loader2 className="w-4 h-4 animate-spin" /> : <FileDown className="w-4 h-4" />}
-            </button>
-          ) : undefined
-        }
-      />
+    <div className="py-2 pb-6 space-y-4 print:pb-4 print:space-y-4">
+      {/* Light Airy Header */}
+      <div className="flex items-start justify-between gap-3 px-0.5 min-w-0">
+        <div className="min-w-0">
+          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-tight truncate" style={{ color: 'var(--phr-text)' }}>
+            Smart Track
+          </h1>
+          <p className="text-[11px] sm:text-xs font-medium mt-0.5" style={{ color: 'var(--phr-text-muted)' }}>
+            {totalAnalytes > 0
+              ? `${totalAnalytes} biomarkers tracked • ${outOfRange > 0 ? `${outOfRange} outside range` : 'all normal'}`
+              : 'Biomarker history from your connected lab'}
+          </p>
+        </div>
+        {tests.length > 0 && (
+          <button
+            onClick={handleExportPdf}
+            disabled={exporting}
+            className="btn btn-secondary shrink-0 text-[11px] px-3 py-1.5 min-h-[2.1rem] print:hidden"
+            title="Export all trends as PDF"
+          >
+            {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+            <span>PDF</span>
+          </button>
+        )}
+      </div>
 
-      {/* Profile Switcher */}
-      <div className="glass-panel rounded-2xl p-4 print:hidden">
-        <ProfileSwitcher label="Tracking biomarkers for" />
+      {/* Controls: Profile Switcher + Time Range Pills */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 print:hidden">
+        <div className="flex-1 min-w-0">
+          <ProfileSwitcher label="Tracking biomarkers for" />
+        </div>
+        <div
+          className="inline-flex p-1 rounded-full shrink-0 self-start sm:self-end"
+          style={{ backgroundColor: 'var(--phr-surface-subtle)' }}
+          role="group"
+          aria-label="Time range"
+        >
+          {(['3M', '6M', '1Y', 'ALL'] as TimeRange[]).map((range) => (
+            <button
+              key={range}
+              type="button"
+              onClick={() => setTimeRange(range)}
+              className="px-3 py-1.5 rounded-full text-[11px] font-bold transition-all"
+              style={
+                timeRange === range
+                  ? { backgroundColor: 'var(--phr-surface)', color: 'var(--phr-text)', boxShadow: '0 1px 4px rgba(15,23,42,0.08)' }
+                  : { color: 'var(--phr-text-muted)' }
+              }
+            >
+              {range === 'ALL' ? 'All' : range}
+            </button>
+          ))}
+        </div>
       </div>
 
       {/* Test Groups */}
       <div className="space-y-5 print:space-y-4">
         {isError ? (
-          <div className="glass-panel p-6 rounded-2xl border border-rose-200 bg-rose-50/60 text-center space-y-3">
-            <p className="text-sm font-bold text-rose-700">Failed to load biomarker trends.</p>
-            <button
-              type="button"
-              onClick={() => refetch()}
-              className="btn btn-secondary h-9 px-5 text-xs font-bold uppercase"
-            >
+          <div
+            className="p-6 rounded-2xl border text-center space-y-3"
+            style={{ backgroundColor: 'var(--phr-danger-soft)', borderColor: 'var(--phr-border)' }}
+          >
+            <p className="text-sm font-bold" style={{ color: 'var(--phr-danger-ink)' }}>
+              Failed to load biomarker trends.
+            </p>
+            <button type="button" onClick={() => refetch()} className="btn btn-secondary h-9 px-5 text-xs font-bold uppercase">
               Retry
             </button>
           </div>
@@ -133,24 +173,31 @@ export default function SmartTrack() {
           <EmptyState
             icon={<Activity size={24} />}
             title="No tracking data available"
-            subtitle="Connect your lab account or upload LIMS-linked records to start tracking biomarkers."
+            subtitle={
+              timeRange === 'ALL'
+                ? 'Connect your lab account or upload LIMS-linked records to start tracking biomarkers.'
+                : `No results found in the last ${timeRange}. Try selecting "All".`
+            }
           />
         ) : (
           tests.map((testGroup, groupIdx) => (
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: groupIdx * 0.08 }}
-              key={groupIdx}
+              transition={{ delay: groupIdx * 0.05 }}
+              key={testGroup.test_name}
               className="space-y-2.5 print:break-inside-avoid"
             >
-              <h2 className="text-[11px] font-bold text-slate-700 uppercase tracking-widest flex items-center gap-2 px-1">
-                <Beaker className="w-3.5 h-3.5 text-primary-600" />
+              <h2
+                className="text-[11px] font-bold uppercase tracking-widest flex items-center gap-2 px-1"
+                style={{ color: 'var(--phr-text-muted)' }}
+              >
+                <Beaker className="w-3.5 h-3.5" style={{ color: 'var(--phr-brand)' }} />
                 {testGroup.test_name}
               </h2>
-              <div className="space-y-2.5">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 {testGroup.analytes.map((analyte, idx) => (
-                  <AnalyteHistoryCard key={idx} analyte={analyte} />
+                  <AnalyteHistoryCard key={`${analyte.name}-${idx}`} analyte={analyte} />
                 ))}
               </div>
             </motion.div>
@@ -160,10 +207,13 @@ export default function SmartTrack() {
 
       {/* Usage Tip */}
       {tests.length > 0 && (
-        <div className="bg-primary-50/60 border border-primary-100 rounded-2xl p-3.5 print:hidden">
-          <p className="text-[11px] font-medium text-primary-800 flex items-center gap-2 leading-relaxed">
+        <div
+          className="rounded-2xl p-3.5 print:hidden"
+          style={{ backgroundColor: 'var(--phr-brand-soft)', color: 'var(--phr-brand-ink)' }}
+        >
+          <p className="text-[11px] font-medium flex items-center gap-2 leading-relaxed">
             <ArrowLeftRight className="w-3.5 h-3.5 shrink-0" />
-            Tap any row to see clinical summary and historical trend graph. Use the export button to download a PDF.
+            Tap any biomarker card to view its clinical summary and full trend chart.
           </p>
         </div>
       )}

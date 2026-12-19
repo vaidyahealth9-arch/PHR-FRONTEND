@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Sparkles, X, AlertTriangle, Loader2 } from 'lucide-react';
 import { useApi } from '../hooks/useApi';
 
 interface ReportSummaryProps {
@@ -14,19 +15,14 @@ export const ReportSummary: React.FC<ReportSummaryProps> = ({ recordId, onClose 
 
   const formatTwoDecimals = (value: string | number): string => {
     const parsed = typeof value === 'number' ? value : Number(value);
-    if (!Number.isFinite(parsed)) {
-      return String(value);
-    }
-    return parsed.toFixed(2);
+    return Number.isFinite(parsed) ? parsed.toFixed(2) : String(value);
   };
 
   const fetchSummary = async () => {
     setLoading(true);
     setError(null);
     try {
-      const response = await request(`/api/v1/records/${recordId}/summary`, {
-        method: 'POST',
-      });
+      const response = await request(`/api/v1/records/${recordId}/summary`, { method: 'POST' });
       setSummary(response);
     } catch (err: any) {
       setError(err.message || 'Failed to generate summary');
@@ -40,94 +36,144 @@ export const ReportSummary: React.FC<ReportSummaryProps> = ({ recordId, onClose 
   }, [recordId]);
 
   if (loading) {
-    return <div className="text-center py-8">Generating summary...</div>;
+    return (
+      <div className="flex flex-col items-center justify-center py-10 gap-2" style={{ color: 'var(--phr-text-muted)' }}>
+        <Loader2 className="w-6 h-6 animate-spin" style={{ color: 'var(--phr-brand)' }} />
+        <p className="text-xs font-medium">Generating plain-language summary...</p>
+      </div>
+    );
   }
 
   if (error) {
     return (
-      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-        <p className="text-red-700 font-semibold">Error</p>
-        <p className="text-red-600 text-sm mt-1">{error}</p>
-        <button
-          onClick={fetchSummary}
-          className="mt-4 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-        >
+      <div
+        className="rounded-2xl border p-4 space-y-2"
+        style={{ backgroundColor: 'var(--phr-danger-soft)', borderColor: 'var(--phr-border)', color: 'var(--phr-danger-ink)' }}
+      >
+        <p className="font-bold text-sm">Could not generate summary</p>
+        <p className="text-xs opacity-90">{error}</p>
+        <button onClick={fetchSummary} className="btn btn-secondary text-xs h-8 px-3 mt-1">
           Retry
         </button>
       </div>
     );
   }
 
-  if (!summary) {
-    return null;
-  }
+  if (!summary) return null;
 
   return (
-    <div className="bg-white rounded-lg shadow-lg p-6">
-      <div className="flex justify-between items-start mb-4">
-        <h3 className="text-lg font-bold text-gray-900">{summary.title}</h3>
+    <div
+      className="rounded-[22px] border p-5 space-y-5 shadow-sm"
+      style={{ backgroundColor: 'var(--phr-surface)', borderColor: 'var(--phr-border)', color: 'var(--phr-text)' }}
+    >
+      <div className="flex justify-between items-start gap-3">
+        <div className="space-y-1">
+          <span
+            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider"
+            style={{ backgroundColor: 'var(--phr-brand-soft)', color: 'var(--phr-brand-ink)' }}
+          >
+            <Sparkles size={11} />
+            Plain-Language Summary
+          </span>
+          <h3 className="text-lg font-bold leading-snug">{summary.title}</h3>
+        </div>
         {onClose && (
-          <button onClick={onClose} className="text-gray-400 hover:text-gray-600">
-            ✕
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+            style={{ backgroundColor: 'var(--phr-surface-subtle)', color: 'var(--phr-text-secondary)' }}
+            aria-label="Close summary"
+          >
+            <X size={16} />
           </button>
         )}
       </div>
 
       {/* Summary Text */}
-      <div className="mb-6">
-        <h4 className="font-semibold text-gray-800 mb-2">Summary</h4>
-        <p className="text-gray-700 bg-blue-50 p-4 rounded border-l-4 border-blue-500">
-          {summary.summary_text}
-        </p>
+      <div
+        className="rounded-2xl p-4 text-sm leading-relaxed font-medium"
+        style={{ backgroundColor: 'var(--phr-brand-soft)', color: 'var(--phr-brand-ink)' }}
+      >
+        {summary.summary_text}
       </div>
 
       {/* Key Findings */}
       {summary.key_findings && summary.key_findings.length > 0 && (
-        <div className="mb-6">
-          <h4 className="font-semibold text-gray-800 mb-3">Key Findings</h4>
+        <div className="space-y-2.5">
+          <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--phr-text-muted)' }}>
+            Key Findings
+          </h4>
           <div className="space-y-2">
-            {summary.key_findings.map((finding: any, idx: number) => (
-              <div key={idx} className="bg-gray-50 p-3 rounded border-l-4 border-yellow-500">
-                <div className="flex justify-between items-center">
-                  <span className="font-medium text-gray-900">{finding.analyte}</span>
-                  <span className={`px-2 py-1 rounded text-xs font-bold ${
-                    finding.status === 'high' ? 'bg-red-100 text-red-800' :
-                    finding.status === 'low' ? 'bg-orange-100 text-orange-800' :
-                    'bg-green-100 text-green-800'
-                  }`}>
-                    {finding.status.toUpperCase()}
-                  </span>
+            {summary.key_findings.map((finding: any, idx: number) => {
+              const status = String(finding.status || '').toLowerCase();
+              const badgeStyle =
+                status === 'high'
+                  ? { bg: 'var(--phr-danger-soft)', fg: 'var(--phr-danger-ink)' }
+                  : status === 'low'
+                  ? { bg: 'var(--phr-warn-soft)', fg: 'var(--phr-warn-ink)' }
+                  : { bg: 'var(--phr-normal-soft)', fg: 'var(--phr-normal-ink)' };
+              return (
+                <div
+                  key={idx}
+                  className="p-3.5 rounded-2xl border space-y-1"
+                  style={{ backgroundColor: 'var(--phr-surface-subtle)', borderColor: 'var(--phr-border)' }}
+                >
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-bold text-sm">{finding.analyte}</span>
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase"
+                      style={{ backgroundColor: badgeStyle.bg, color: badgeStyle.fg }}
+                    >
+                      {finding.status}
+                    </span>
+                  </div>
+                  {finding.clinical_note && (
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--phr-text-secondary)' }}>
+                      {finding.clinical_note}
+                    </p>
+                  )}
+                  <p className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--phr-text-muted)' }}>
+                    {formatTwoDecimals(finding.value)} {finding.unit}
+                  </p>
                 </div>
-                <p className="text-gray-600 text-sm mt-1">{finding.clinical_note}</p>
-                <p className="text-gray-500 text-xs mt-1">
-                  {formatTwoDecimals(finding.value)} {finding.unit}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
 
       {/* Clinical Significance */}
-      <div className="mb-6">
-        <h4 className="font-semibold text-gray-800 mb-2">Clinical Significance</h4>
-        <p className="text-gray-700 bg-orange-50 p-4 rounded border-l-4 border-orange-500 text-sm">
-          {summary.clinical_significance}
-        </p>
-      </div>
+      {summary.clinical_significance && (
+        <div className="space-y-1.5">
+          <h4 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--phr-text-muted)' }}>
+            Clinical Significance
+          </h4>
+          <p
+            className="p-3.5 rounded-2xl text-xs sm:text-sm leading-relaxed"
+            style={{ backgroundColor: 'var(--phr-warn-soft)', color: 'var(--phr-warn-ink)' }}
+          >
+            {summary.clinical_significance}
+          </p>
+        </div>
+      )}
 
       {/* Disclaimer */}
-      <div className="bg-purple-50 border border-purple-200 rounded p-4">
-        <p className="text-purple-900 text-xs font-semibold mb-1">⚠ DISCLAIMER</p>
-        <p className="text-purple-800 text-xs">{summary.disclaimer}</p>
+      <div
+        className="rounded-2xl p-3.5 flex items-start gap-2.5 text-xs"
+        style={{ backgroundColor: 'var(--phr-surface-subtle)', color: 'var(--phr-text-secondary)' }}
+      >
+        <AlertTriangle size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--phr-warn)' }} />
+        <div>
+          <p className="font-bold uppercase tracking-wider text-[10px] mb-0.5">Disclaimer</p>
+          <p className="leading-relaxed">{summary.disclaimer}</p>
+        </div>
       </div>
 
-      {/* Confidence */}
-      <div className="mt-4 text-right">
-        <p className="text-gray-500 text-xs">
-          Confidence: {Math.round((summary.confidence || 0) * 100)}%
+      {typeof summary.confidence === 'number' && (
+        <p className="text-right text-[11px] font-medium tabular-nums" style={{ color: 'var(--phr-text-muted)' }}>
+          Confidence: {Math.round(summary.confidence * 100)}%
         </p>
-      </div>
+      )}
     </div>
   );
 };

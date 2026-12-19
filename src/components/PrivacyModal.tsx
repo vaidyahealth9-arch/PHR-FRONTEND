@@ -112,7 +112,7 @@ export const PrivacyModal: React.FC<PrivacyModalProps> = ({ onClose }) => {
               7. Third-Party Integrations
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed pl-6">
-              VaidyaOne integrates with diagnostic laboratories to receive reports. Future integrations may include the Ayushman Bharat Digital Mission (ABDM) system. Data sharing occurs only with your explicit consent.
+              VaidyaOne integrates with diagnostic laboratories to receive reports. Data sharing occurs only with your explicit consent.
             </p>
           </section>
 

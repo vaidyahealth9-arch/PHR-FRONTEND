@@ -27,7 +27,12 @@ const STORAGE_KEY = 'active_profile_id';
 
 export function ProfileProvider({ children }: { children: ReactNode }) {
   const location = useLocation();
-  const isPublicAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
+  const isPublicAuthRoute =
+    location.pathname === '/login' ||
+    location.pathname === '/signup' ||
+    location.pathname === '/otp' ||
+    location.pathname.startsWith('/checkin') ||
+    location.pathname.startsWith('/share/');
   const hasToken = Boolean(getStorageItem('access_token'));
   const shouldLoadProfiles = hasToken && !isPublicAuthRoute;
 

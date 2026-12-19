@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { limsApi } from '../api/client';
 import { useActiveProfile } from '../context/ProfileContext';
+import { REALTIME_POLL_MS } from '../shared/config';
 import { useRecords } from '../hooks/useApi';
 import { markNotificationsSeenNow } from '../utils/notifications';
 import { DEFAULT_SETTINGS, SETTINGS_CHANGED_EVENT, SETTINGS_STORAGE_KEY, loadAppSettings } from '../utils/settings';
@@ -32,7 +33,7 @@ export default function Notifications() {
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [markingRead, setMarkingRead] = useState(false);
   const { profiles, activeProfileId } = useActiveProfile();
-  const realtimePollMs = Number(import.meta.env.VITE_REALTIME_POLL_MS || '20000');
+  const realtimePollMs = REALTIME_POLL_MS;
 
   const validActiveProfileId = activeProfileId && profiles.some((profile) => profile.id === activeProfileId)
     ? activeProfileId
@@ -54,9 +55,10 @@ export default function Notifications() {
   const billsQuery = useQuery({
     queryKey: ['notifications', 'bills', validActiveProfileId],
     queryFn: async () => {
-      const res = await limsApi.getLinkedBills(validActiveProfileId || undefined);
+      const res = await limsApi.getLinkedBills(validActiveProfileId);
       return Array.isArray(res.data) ? res.data : [];
     },
+    enabled: Boolean(validActiveProfileId),
     refetchInterval: realtimePollMs,
   });
 

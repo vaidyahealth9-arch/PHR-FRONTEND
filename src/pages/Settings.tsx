@@ -7,9 +7,9 @@ import {
   HelpCircle,
   Lock,
   LogOut,
-  Moon,
   Shield,
   Smartphone,
+  Type,
   User,
   MessageSquare,
 } from 'lucide-react';
@@ -18,6 +18,7 @@ import { getStorageItem, removeStorageItem } from '../utils/storage';
 import {
   DEFAULT_SETTINGS,
   type AppSettings,
+  type ThemeId,
   applyThemeFromSettings,
   loadAppSettings,
   saveAppSettings,
@@ -157,11 +158,16 @@ export default function Settings() {
     loadProfile();
   }, []);
 
-  const updateSetting = (key: keyof AppSettings, value: boolean) => {
-    const next = { ...settings, [key]: value };
+  const updateSetting = <K extends keyof AppSettings>(key: K, value: AppSettings[K]) => {
+    const next: AppSettings = { ...settings, [key]: value };
+    if (key === 'theme') {
+      next.darkMode = value === 'obsidian';
+    } else if (key === 'darkMode') {
+      next.theme = value ? 'obsidian' : 'clinical';
+    }
     setSettings(next);
     saveAppSettings(next);
-    if (key === 'darkMode') {
+    if (key === 'darkMode' || key === 'theme' || key === 'largeText') {
       applyThemeFromSettings(next);
     }
     setFeedback('Settings saved');
@@ -252,6 +258,69 @@ export default function Settings() {
         />
       </section>
 
+      {/* Appearance Theme Picker */}
+      <section className="space-y-2">
+        <p className="section-label">Appearance</p>
+        <div
+          className="rounded-2xl border p-3.5 space-y-2.5"
+          style={{ backgroundColor: 'var(--phr-surface)', borderColor: 'var(--phr-border)' }}
+        >
+          <div>
+            <h4 className="text-sm font-semibold" style={{ color: 'var(--phr-text)' }}>
+              Color Theme
+            </h4>
+            <p className="text-[11px]" style={{ color: 'var(--phr-text-muted)' }}>
+              Choose your preferred look across all screens
+            </p>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {(
+              [
+                { id: 'clinical', label: 'Clinical', dot: '#0f6e7a' },
+                { id: 'wellness', label: 'Wellness', dot: '#2e6f5e' },
+                { id: 'obsidian', label: 'Obsidian', dot: '#0b0f14' },
+              ] as { id: ThemeId; label: string; dot: string }[]
+            ).map((opt) => {
+              const active = (settings.theme || (settings.darkMode ? 'obsidian' : 'clinical')) === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => updateSetting('theme', opt.id)}
+                  className="rounded-xl border p-2.5 flex flex-col items-center gap-1.5 text-[11px] font-bold transition-all active:scale-95"
+                  style={
+                    active
+                      ? {
+                          backgroundColor: 'var(--phr-brand-soft)',
+                          borderColor: 'var(--phr-brand)',
+                          color: 'var(--phr-brand-ink)',
+                        }
+                      : {
+                          backgroundColor: 'var(--phr-surface-subtle)',
+                          borderColor: 'var(--phr-border)',
+                          color: 'var(--phr-text-secondary)',
+                        }
+                  }
+                >
+                  <span
+                    className="w-5 h-5 rounded-full border-2 border-white shadow-sm"
+                    style={{ backgroundColor: opt.dot }}
+                  />
+                  <span>{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <ToggleRow
+          icon={Type}
+          label="Comfortable Text Size"
+          description="Slightly larger text for easier reading"
+          value={Boolean(settings.largeText)}
+          onChange={(v) => updateSetting('largeText', v)}
+        />
+      </section>
+
       {/* Preferences */}
       <section className="space-y-1.5">
         <p className="section-label">Preferences</p>
@@ -268,13 +337,6 @@ export default function Settings() {
           description="Critical updates to your registered phone number"
           value={settings.smsAlerts}
           onChange={(v) => updateSetting('smsAlerts', v)}
-        />
-        <ToggleRow
-          icon={Moon}
-          label="Dark Mode"
-          description="Darker theme for low-light environments"
-          value={settings.darkMode}
-          onChange={(v) => updateSetting('darkMode', v)}
         />
       </section>
 
