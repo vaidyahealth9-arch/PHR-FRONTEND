@@ -1,11 +1,11 @@
 {
-  "name": "Vaidya Health - Personal Health Records",
-  "short_name": "Vaidya Health",
-  "description": "Securely manage your health records",
+  "name": "VaidyaOne - Personal Health Records",
+  "short_name": "VaidyaOne",
+  "description": "Manage your personal health records and diagnostic reports securely",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#2563eb",
+  "theme_color": "#0f6786",
   "orientation": "portrait-primary",
   "icons": [
     {

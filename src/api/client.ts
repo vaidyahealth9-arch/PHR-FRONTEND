@@ -265,6 +265,11 @@ export const recordsApi = {
     apiClient.post('/api/v1/records/upload', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     }),
+
+  reuploadFile: (recordId: string, formData: FormData) =>
+    apiClient.put(`/api/v1/records/${recordId}/file`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
   
   listByProfile: (
     profileId: string,
@@ -306,10 +311,14 @@ export interface ExtractedAnalytePayload {
 }
 
 export const ocrApi = {
-  extract: (recordId: string, asyncMode = false) =>
-    apiClient.post(`/api/v1/ocr/extract/${recordId}`, undefined, {
-      params: asyncMode ? { async_mode: true } : undefined,
-    }),
+  extract: (recordId: string, asyncMode = false, enhanced = false) => {
+    const params: Record<string, boolean> = {};
+    if (asyncMode) params.async_mode = true;
+    if (enhanced) params.enhanced = true;
+    return apiClient.post(`/api/v1/ocr/extract/${recordId}`, undefined, {
+      params: Object.keys(params).length > 0 ? params : undefined,
+    });
+  },
   
   get: (recordId: string) => apiClient.get(`/api/v1/ocr/${recordId}`),
 

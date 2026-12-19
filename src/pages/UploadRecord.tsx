@@ -3,17 +3,30 @@ import { Capacitor } from '@capacitor/core';
 import { useNavigate } from 'react-router-dom';
 import { 
   Upload, 
-  Check, 
-  TrendingUp,
+  Check,
   AlertCircle,
   User
 } from 'lucide-react';
-import { useConfirmOCR, useExtractOCR, useProfiles, useUploadRecord } from '../hooks/useApi';
+import { useConfirmOCR, useExtractOCR, useProfiles, useReuploadRecordFile, useUploadRecord } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
 import { ocrApi } from '../api/client';
 import { compressImageIfNeeded } from '../utils/imageCompression';
 import BackButton from '../components/BackButton';
+import { OcrPreviewStep, type PreviewAnalyteRow } from '../components/upload';
 import { getStorageItem } from '../utils/storage';
+
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const ALLOWED_UPLOAD_TYPES = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp']);
+
+function validateUploadFile(candidate: File): string | null {
+  if (candidate.size > MAX_UPLOAD_BYTES) {
+    return 'File exceeds the 15 MB maximum upload limit.';
+  }
+  if (candidate.type && !ALLOWED_UPLOAD_TYPES.has(candidate.type)) {
+    return 'Only PDF, JPEG, PNG, and WEBP files are supported.';
+  }
+  return null;
+}
 
 export default function UploadRecord() {
   const navigate = useNavigate();
@@ -21,6 +34,7 @@ export default function UploadRecord() {
 
   const { data: profilesList } = useProfiles();
   const uploadMutation = useUploadRecord();
+  const reuploadMutation = useReuploadRecordFile();
   const extractMutation = useExtractOCR();
   const confirmMutation = useConfirmOCR();
   
@@ -35,6 +49,7 @@ export default function UploadRecord() {
   });
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const reuploadInputRef = useRef<HTMLInputElement>(null);
   const [showPickerOptions, setShowPickerOptions] = useState(false);
 
   const handleUploadAreaClick = (e: React.MouseEvent) => {
@@ -70,7 +85,42 @@ export default function UploadRecord() {
   const [ocrResult, setOcrResult] = useState<any>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [confirmedTags, setConfirmedTags] = useState<string[]>([]);
-  const [analytes, setAnalytes] = useState<any[]>([]);
+  const [analytes, setAnalytes] = useState<PreviewAnalyteRow[]>([]);
+  const [isRechecking, setIsRechecking] = useState(false);
+  const [isReuploading, setIsReuploading] = useState(false);
+
+  const runAndApplyOcr = async (recordId: string, enhanced = false) => {
+    const extractResponse = await extractMutation.mutateAsync(
+      enhanced ? { recordId, enhanced: true } : recordId
+    );
+    let finalOcr = extractResponse.data;
+
+    // Poll if backend returned async processing status
+    let attempts = 0;
+    while (
+      finalOcr &&
+      (finalOcr.status === 'processing' || finalOcr.status === 'pending') &&
+      attempts < 20
+    ) {
+      await new Promise((r) => window.setTimeout(r, 1500));
+      const pollRes = await ocrApi.get(recordId);
+      finalOcr = pollRes.data;
+      attempts += 1;
+    }
+
+    setOcrResult(finalOcr);
+    setConfirmedTags(finalOcr.extracted_tags || []);
+    const extractedAnalytes = finalOcr.analytes || finalOcr.extracted_analytes || [];
+    setAnalytes(
+      extractedAnalytes.map((a: any) => ({
+        analyte_name: a.analyte_name || a.name || '',
+        value: String(a.value ?? ''),
+        unit: a.unit || '',
+        reference_range: a.reference_range || '',
+        status: a.status || 'normal',
+      }))
+    );
+  };
 
   useEffect(() => {
     if (!profilesList || profilesList.length === 0 || formData.profile_id) return;
@@ -83,14 +133,9 @@ export default function UploadRecord() {
     e.preventDefault();
     if (!file) return;
 
-    const maxBytes = 15 * 1024 * 1024;
-    const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/jpg', 'image/webp']);
-    if (file.size > maxBytes) {
-      setErrorMessage('File exceeds the 15 MB maximum upload limit.');
-      return;
-    }
-    if (file.type && !allowedTypes.has(file.type)) {
-      setErrorMessage('Only PDF, JPEG, PNG, and WEBP files are supported.');
+    const validationError = validateUploadFile(file);
+    if (validationError) {
+      setErrorMessage(validationError);
       return;
     }
 
@@ -106,38 +151,52 @@ export default function UploadRecord() {
       const uploadResponse = await uploadMutation.mutateAsync(formDataToSend);
       const recordId = String(uploadResponse.data.record_id);
       setUploadedRecordId(recordId);
-
-      const extractResponse = await extractMutation.mutateAsync(recordId);
-      let finalOcr = extractResponse.data;
-
-      // Poll if backend returned async processing status
-      let attempts = 0;
-      while (
-        finalOcr &&
-        (finalOcr.status === 'processing' || finalOcr.status === 'pending') &&
-        attempts < 20
-      ) {
-        await new Promise((r) => window.setTimeout(r, 1500));
-        const pollRes = await ocrApi.get(recordId);
-        finalOcr = pollRes.data;
-        attempts += 1;
-      }
-
-      setOcrResult(finalOcr);
-      setConfirmedTags(finalOcr.extracted_tags || []);
-      const extractedAnalytes = finalOcr.analytes || finalOcr.extracted_analytes || [];
-      setAnalytes(
-        extractedAnalytes.map((a: any) => ({
-          analyte_name: a.analyte_name || a.name || '',
-          value: String(a.value ?? ''),
-          unit: a.unit || '',
-          reference_range: a.reference_range || '',
-          status: a.status || 'normal',
-        }))
-      );
+      await runAndApplyOcr(recordId, false);
     } catch (err: any) {
       const apiMsg = err?.response?.data?.error?.message || err?.response?.data?.detail?.message;
       setErrorMessage(apiMsg || 'Upload failed. Please check the file and try again.');
+    }
+  };
+
+  const handleRecheckOcr = async () => {
+    if (!uploadedRecordId || isRechecking || isReuploading) return;
+    setErrorMessage(null);
+    setIsRechecking(true);
+    try {
+      await runAndApplyOcr(uploadedRecordId, true);
+    } catch (err: any) {
+      const apiMsg = err?.response?.data?.error?.message || err?.response?.data?.detail?.message;
+      setErrorMessage(apiMsg || 'Re-check failed. Please try re-uploading a clearer image.');
+    } finally {
+      setIsRechecking(false);
+    }
+  };
+
+  const handleReuploadChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const newFile = e.target.files?.[0];
+    e.target.value = '';
+    if (!newFile || !uploadedRecordId) return;
+
+    const validationError = validateUploadFile(newFile);
+    if (validationError) {
+      setErrorMessage(validationError);
+      return;
+    }
+
+    setErrorMessage(null);
+    setIsReuploading(true);
+    try {
+      const fileToUpload = await compressImageIfNeeded(newFile);
+      const formDataToSend = new FormData();
+      formDataToSend.append('file', fileToUpload);
+      await reuploadMutation.mutateAsync({ recordId: uploadedRecordId, formData: formDataToSend });
+      setFile(newFile);
+      await runAndApplyOcr(uploadedRecordId, false);
+    } catch (err: any) {
+      const apiMsg = err?.response?.data?.error?.message || err?.response?.data?.detail?.message;
+      setErrorMessage(apiMsg || 'Re-upload failed. Please check the file and try again.');
+    } finally {
+      setIsReuploading(false);
     }
   };
 
@@ -265,6 +324,18 @@ export default function UploadRecord() {
             )}
           </div>
 
+          <div className="flex items-start gap-2.5 p-3.5 bg-amber-50/90 rounded-2xl border border-amber-200/80 text-amber-900">
+            <AlertCircle size={16} className="flex-shrink-0 mt-0.5 text-amber-600" />
+            <div className="space-y-1 text-[11px] leading-relaxed">
+              <p className="font-bold text-amber-900">Automated OCR notice</p>
+              <p className="font-medium text-amber-800/90">
+                Automatic text extraction may occasionally misread blurry, angled, or handwritten reports.
+                For best results, use a clear, well-lit, flat photo — you will be able to review, re-check,
+                re-upload, and edit every value before saving.
+              </p>
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={uploadMutation.isPending || !file}
@@ -278,138 +349,25 @@ export default function UploadRecord() {
           </button>
         </form>
       ) : (
-        <div className="space-y-5">
-          {/* OCR Preview */}
-          <div className="bg-gradient-to-br from-primary-800 to-primary-700 rounded-[2rem] p-6 text-white relative overflow-hidden shadow-premium">
-            <div className="absolute top-0 right-0 w-32 h-32 bg-primary-500/20 rounded-full blur-3xl -mr-16 -mt-16" />
-            <div className="relative space-y-5">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-white/20 backdrop-blur-md rounded-2xl flex items-center justify-center shadow-lg text-white border border-white/20">
-                  <TrendingUp size={22} strokeWidth={2.5} />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black uppercase tracking-tight">Extracted Data Preview</h3>
-                  <p className="text-[10px] font-semibold text-primary-200 mt-0.5">Review the extracted information below</p>
-                </div>
-              </div>
-
-              {analytes.length > 0 ? (
-                <div className="space-y-2.5">
-                  {analytes.map((item: any, idx: number) => (
-                    <div key={idx} className="bg-white/10 rounded-2xl p-3 border border-white/10 space-y-2">
-                      <div className="grid grid-cols-2 gap-2">
-                        <input
-                          type="text"
-                          value={item.analyte_name || ''}
-                          onChange={(e) =>
-                            setAnalytes((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, analyte_name: e.target.value } : row))
-                            )
-                          }
-                          placeholder="Parameter name"
-                          className="bg-white/90 text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5"
-                        />
-                        <div className="flex gap-1.5">
-                          <input
-                            type="text"
-                            value={item.value || ''}
-                            onChange={(e) =>
-                              setAnalytes((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, value: e.target.value } : row))
-                              )
-                            }
-                            placeholder="Value"
-                            className="w-full bg-white/90 text-slate-900 text-xs font-bold rounded-lg px-2.5 py-1.5"
-                          />
-                          <input
-                            type="text"
-                            value={item.unit || ''}
-                            onChange={(e) =>
-                              setAnalytes((prev) =>
-                                prev.map((row, i) => (i === idx ? { ...row, unit: e.target.value } : row))
-                              )
-                            }
-                            placeholder="Unit"
-                            className="w-20 bg-white/90 text-slate-900 text-xs rounded-lg px-2 py-1.5"
-                          />
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between gap-2">
-                        <input
-                          type="text"
-                          value={item.reference_range || ''}
-                          onChange={(e) =>
-                            setAnalytes((prev) =>
-                              prev.map((row, i) => (i === idx ? { ...row, reference_range: e.target.value } : row))
-                            )
-                          }
-                          placeholder="Printed ref range (e.g. 13.0 - 17.0)"
-                          className="flex-1 bg-white/85 text-slate-800 text-[11px] rounded-lg px-2.5 py-1"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => setAnalytes((prev) => prev.filter((_, i) => i !== idx))}
-                          className="text-[11px] font-bold text-rose-200 hover:text-white px-2 py-1"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="bg-white/10 rounded-2xl p-4 border border-white/10 text-center">
-                  <p className="text-xs font-semibold text-primary-100 opacity-80">
-                    File uploaded. Add parameters below or confirm to save to your records.
-                  </p>
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={() =>
-                  setAnalytes((prev) => [
-                    ...prev,
-                    { analyte_name: '', value: '', unit: '', reference_range: '', status: 'normal' },
-                  ])
-                }
-                className="w-full py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold transition-colors"
-              >
-                + Add Parameter Row
-              </button>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-[2rem] border border-slate-100 p-6 shadow-sm space-y-5">
-            <div className="space-y-3">
-              <div className="flex items-center justify-between px-1">
-                <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Source Facility</h4>
-                <div className="px-2 py-0.5 bg-success-50 rounded-full text-[8px] font-black text-success-700 uppercase tracking-widest">Extracted</div>
-              </div>
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100">
-                <p className="text-xs font-black text-slate-900">{ocrResult?.extracted_source_facility || 'Not detected'}</p>
-              </div>
-            </div>
-
-            {errorMessage && (
-              <div className="flex items-center gap-3 p-4 bg-rose-50 rounded-2xl border border-rose-100 text-rose-600 text-xs font-bold">
-                <AlertCircle size={16} className="flex-shrink-0" />
-                {errorMessage}
-              </div>
-            )}
-
-            <button
-              onClick={handleConfirm}
-              disabled={confirmMutation.isPending}
-              className="w-full p-4 bg-primary-700 text-white rounded-2xl font-black text-sm uppercase tracking-wider shadow-lg shadow-primary-100 active:scale-95 transition-all flex items-center justify-center gap-2"
-            >
-              {confirmMutation.isPending ? (
-                <><div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Saving...</>
-              ) : (
-                <><Check size={16} strokeWidth={3} /> Confirm & Save</>
-              )}
-            </button>
-          </div>
-        </div>
+        <OcrPreviewStep
+          file={file}
+          ocrResult={ocrResult}
+          confirmedTags={confirmedTags}
+          analytes={analytes}
+          errorMessage={errorMessage}
+          isRechecking={isRechecking}
+          isReuploading={isReuploading}
+          isConfirming={confirmMutation.isPending}
+          reuploadInputRef={reuploadInputRef}
+          onRecheck={handleRecheckOcr}
+          onReuploadChange={handleReuploadChange}
+          onChangeOcrField={(field, value) =>
+            setOcrResult((prev: any) => (prev ? { ...prev, [field]: value } : { [field]: value }))
+          }
+          onChangeTags={setConfirmedTags}
+          onChangeAnalytes={setAnalytes}
+          onConfirm={handleConfirm}
+        />
       )}
 
       {/* Native Bottom Sheet picker options */}
