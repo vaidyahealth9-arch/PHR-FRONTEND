@@ -167,7 +167,7 @@ export default function Dashboard() {
       {/* Airy Greeting Header */}
       <div className="flex items-start justify-between gap-3 px-0.5 min-w-0">
         <div className="min-w-0">
-          <h1 className="text-lg sm:text-xl font-extrabold tracking-tight leading-tight truncate" style={{ color: 'var(--phr-text)' }}>
+          <h1 className="text-base sm:text-lg font-bold tracking-tight leading-tight truncate" style={{ color: 'var(--phr-text)' }}>
             Namaste, {firstName}
           </h1>
           <p className="text-[11px] sm:text-xs font-medium mt-0.5 truncate" style={{ color: 'var(--phr-text-muted)' }}>
@@ -196,7 +196,7 @@ export default function Dashboard() {
                 <div className="relative flex items-center justify-center">
                   <StatusRing ratio={normalRatio} color={ringColor} />
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="font-lexend text-lg font-extrabold tabular-nums leading-none" style={{ color: 'var(--phr-text)' }}>
+                    <span className="font-lexend text-base font-bold tabular-nums leading-none" style={{ color: 'var(--phr-text)' }}>
                       {labSummary.normal}/{labSummary.total}
                     </span>
                     <span className="text-[9px] font-bold uppercase tracking-wider mt-0.5" style={{ color: 'var(--phr-text-muted)' }}>
@@ -321,7 +321,7 @@ export default function Dashboard() {
                 <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--phr-text-muted)' }}>
                   {stat.label}
                 </span>
-                <span className="font-lexend text-lg font-extrabold tabular-nums mt-0.5" style={{ color: 'var(--phr-text)' }}>
+                <span className="font-lexend text-base font-bold tabular-nums mt-0.5" style={{ color: 'var(--phr-text)' }}>
                   {stat.value}
                 </span>
               </Link>

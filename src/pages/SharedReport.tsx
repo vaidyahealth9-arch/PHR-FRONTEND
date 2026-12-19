@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { FileText, ShieldCheck, Clock, Building2, User, Loader2, AlertCircle } from 'lucide-react';
 import apiClient from '../api/client';
+import { groupAnalytesByTest } from '../utils/analyteGrouping';
 
 interface SharedReportPayload {
   record: {
@@ -23,6 +24,7 @@ interface SharedReportPayload {
       unit?: string;
       status?: string;
       clinical_note?: string;
+      test_name?: string | null;
     }>;
   };
   shared_by?: string;
@@ -92,6 +94,7 @@ export default function SharedReport() {
   }
 
   const { record, summary, shared_by, expires_at } = data;
+  const { groups: findingGroups, showTestGroups } = groupAnalytesByTest(summary?.key_findings || []);
 
   return (
     <div className="min-h-screen bg-slate-50 py-8 px-4">
@@ -164,46 +167,65 @@ export default function SharedReport() {
               {summary.summary_text}
             </p>
             {summary.key_findings && summary.key_findings.length > 0 && (
-              <div className="space-y-2.5 pt-2">
-                <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Key Findings</h3>
-                {summary.key_findings.map((f, idx) => {
-                  const status = (f.status || 'normal').toLowerCase();
-                  const badgeClass =
-                    status === 'high'
-                      ? 'bg-rose-50 text-rose-700 border-rose-200'
-                      : status === 'low'
-                      ? 'bg-amber-50 text-amber-700 border-amber-200'
-                      : 'bg-emerald-50 text-emerald-700 border-emerald-200';
-                  const accentClass =
-                    status === 'high'
-                      ? 'border-l-rose-500'
-                      : status === 'low'
-                      ? 'border-l-amber-500'
-                      : 'border-l-emerald-500';
-                  return (
-                    <div
-                      key={idx}
-                      className={`p-3.5 rounded-2xl bg-slate-50 border border-slate-100 border-l-4 ${accentClass} space-y-1`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-slate-900">{f.analyte}</span>
-                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${badgeClass}`}>
-                          {status}
+              <div className="space-y-4 pt-2">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-wider">Key Findings</h3>
+                  <span className="text-[10px] font-bold text-primary-700 uppercase tracking-wider">
+                    {summary.key_findings.length} {summary.key_findings.length === 1 ? 'Result' : 'Results'}
+                  </span>
+                </div>
+                {findingGroups.map((group, gIdx) => (
+                  <div key={group.testName || `group-${gIdx}`} className="space-y-2.5">
+                    {showTestGroups && (
+                      <div className="flex items-center justify-between px-1 pt-1">
+                        <h4 className="text-xs font-extrabold text-slate-700 uppercase tracking-wide">
+                          {group.testName}
+                        </h4>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          {group.items.length} {group.items.length === 1 ? 'parameter' : 'parameters'}
                         </span>
                       </div>
-                      <div className="flex items-baseline justify-between gap-2">
-                        <span className="text-sm font-black text-slate-900 tabular-nums">
-                          {f.value} <span className="text-xs font-semibold text-slate-500">{f.unit || ''}</span>
-                        </span>
-                        {f.clinical_note && (
-                          <span className="text-[11px] font-medium text-slate-500 text-right">
-                            {f.clinical_note}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
+                    )}
+                    {group.items.map(({ item: f, flatIdx }) => {
+                      const status = (f.status || 'normal').toLowerCase();
+                      const badgeClass =
+                        status === 'high'
+                          ? 'bg-rose-50 text-rose-700 border-rose-200'
+                          : status === 'low'
+                          ? 'bg-amber-50 text-amber-700 border-amber-200'
+                          : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+                      const accentClass =
+                        status === 'high'
+                          ? 'border-l-rose-500'
+                          : status === 'low'
+                          ? 'border-l-amber-500'
+                          : 'border-l-emerald-500';
+                      return (
+                        <div
+                          key={flatIdx}
+                          className={`p-3.5 rounded-2xl bg-slate-50 border border-slate-100 border-l-4 ${accentClass} space-y-1`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-xs font-bold text-slate-900">{f.analyte}</span>
+                            <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${badgeClass}`}>
+                              {status}
+                            </span>
+                          </div>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <span className="text-sm font-black text-slate-900 tabular-nums">
+                              {f.value} <span className="text-xs font-semibold text-slate-500">{f.unit || ''}</span>
+                            </span>
+                            {f.clinical_note && (
+                              <span className="text-[11px] font-medium text-slate-500 text-right">
+                                {f.clinical_note}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             )}
             {summary.clinical_significance && (

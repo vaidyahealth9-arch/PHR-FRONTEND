@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import UploadRecord from './UploadRecord';
 
 const mockUpload = vi.fn();
+const mockReupload = vi.fn();
 const mockExtract = vi.fn();
 const mockConfirm = vi.fn();
 
@@ -13,6 +14,10 @@ vi.mock('../hooks/useApi', () => ({
   }),
   useUploadRecord: () => ({
     mutateAsync: mockUpload,
+    isPending: false,
+  }),
+  useReuploadRecordFile: () => ({
+    mutateAsync: mockReupload,
     isPending: false,
   }),
   useExtractOCR: () => ({
@@ -40,8 +45,12 @@ vi.mock('../context/ProfileContext', () => ({
 
 describe('UploadRecord Part 5 flow', () => {
   beforeEach(() => {
+    vi.clearAllMocks();
     mockUpload.mockResolvedValue({
       data: { record_id: 99 },
+    });
+    mockReupload.mockResolvedValue({
+      data: { record_id: 99, file_name: 'clearer.pdf', ocr_status: 'pending' },
     });
     mockExtract.mockResolvedValue({
       data: {
@@ -49,6 +58,7 @@ describe('UploadRecord Part 5 flow', () => {
         extracted_record_type: 'lab_report',
         extracted_title: 'CBC Report',
         extracted_tags: ['CBC', 'General'],
+        confidence: 0.88,
       },
     });
     mockConfirm.mockResolvedValue({ data: { ok: true } });
@@ -92,6 +102,77 @@ describe('UploadRecord Part 5 flow', () => {
           }),
         })
       );
+    });
+  });
+
+  it('supports Re-check and Re-upload when OCR quality is low', async () => {
+    mockExtract
+      .mockResolvedValueOnce({
+        data: {
+          status: 'completed',
+          extracted_record_type: 'lab_report',
+          extracted_title: 'Blurry Report',
+          extracted_tags: ['General'],
+          confidence: 0.35,
+          analytes: [],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          status: 'completed',
+          extracted_record_type: 'lab_report',
+          extracted_title: 'Blurry Report',
+          extracted_tags: ['CBC'],
+          confidence: 0.88,
+          analytes: [{ analyte_name: 'Hemoglobin', value: '14.2', unit: 'g/dL', reference_range: '13-17', status: 'normal' }],
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          status: 'completed',
+          extracted_record_type: 'lab_report',
+          extracted_title: 'Clearer Report',
+          extracted_tags: ['CBC'],
+          confidence: 0.9,
+          analytes: [{ analyte_name: 'WBC', value: '6200', unit: '/cumm', reference_range: '4000-11000', status: 'normal' }],
+        },
+      });
+
+    const { container } = render(
+      <MemoryRouter>
+        <UploadRecord />
+      </MemoryRouter>
+    );
+
+    const fileInput = container.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(fileInput, {
+      target: { files: [new File(['blur'], 'blurry.pdf', { type: 'application/pdf' })] },
+    });
+    fireEvent.submit(container.querySelector('form') as HTMLFormElement);
+
+    await waitFor(() => {
+      expect(screen.getByText(/OCR quality looks low or incomplete/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Re-check/i }));
+    await waitFor(() => {
+      expect(mockExtract).toHaveBeenCalledWith({ recordId: '99', enhanced: true });
+      expect(screen.getByDisplayValue('Hemoglobin')).toBeInTheDocument();
+    });
+
+    const reuploadInput = screen.getByLabelText('Re-upload file') as HTMLInputElement;
+    fireEvent.change(reuploadInput, {
+      target: { files: [new File(['clear'], 'clearer.pdf', { type: 'application/pdf' })] },
+    });
+
+    await waitFor(() => {
+      expect(mockReupload).toHaveBeenCalledWith(
+        expect.objectContaining({
+          recordId: '99',
+          formData: expect.any(FormData),
+        })
+      );
+      expect(screen.getByDisplayValue('WBC')).toBeInTheDocument();
     });
   });
 });

@@ -9,13 +9,13 @@ interface ShareModalProps {
 
 export const ShareModal: React.FC<ShareModalProps> = ({ recordId, onClose, onShareSuccess }) => {
   const { request } = useApi();
-  const [recipientEmail, setRecipientEmail] = useState('');
   const [duration, setDuration] = useState(24);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shareLink, setShareLink] = useState<any>(null);
   const [activeShares, setActiveShares] = useState<any[]>([]);
   const [showCopySuccess, setShowCopySuccess] = useState(false);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
   useEffect(() => {
     loadActiveShares();
@@ -42,13 +42,12 @@ export const ShareModal: React.FC<ShareModalProps> = ({ recordId, onClose, onSha
       const response = await request(`/api/v1/records/${recordId}/share`, {
         method: 'POST',
         body: JSON.stringify({
-          recipient_email: recipientEmail || null,
+          recipient_email: null,
           access_duration_hours: duration,
         }),
       });
 
       setShareLink(response);
-      setRecipientEmail('');
       if (onShareSuccess) {
         onShareSuccess();
       }
@@ -60,11 +59,19 @@ export const ShareModal: React.FC<ShareModalProps> = ({ recordId, onClose, onSha
     }
   };
 
-  const copyToClipboard = (text: string) => {
+  const copyToClipboard = (text: string, tokenKey?: string) => {
     navigator.clipboard.writeText(text);
-    setShowCopySuccess(true);
-    setTimeout(() => setShowCopySuccess(false), 2000);
+    if (tokenKey) {
+      setCopiedToken(tokenKey);
+      setTimeout(() => setCopiedToken((prev) => (prev === tokenKey ? null : prev)), 2000);
+    } else {
+      setShowCopySuccess(true);
+      setTimeout(() => setShowCopySuccess(false), 2000);
+    }
   };
+
+  const getShareUrl = (share: any) =>
+    share.link || `${window.location.origin}/share/${share.token}`;
 
   const revokeShare = async (token: string) => {
     try {
@@ -132,19 +139,6 @@ export const ShareModal: React.FC<ShareModalProps> = ({ recordId, onClose, onSha
               <form onSubmit={handleShare} className="space-y-3">
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Recipient Email (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    value={recipientEmail}
-                    onChange={(e) => setRecipientEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    className="w-full px-3 py-2 border border-slate-200 rounded-2xl focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
                     Access Duration
                   </label>
                   <select
@@ -180,7 +174,7 @@ export const ShareModal: React.FC<ShareModalProps> = ({ recordId, onClose, onSha
                       >
                         <div className="flex-1">
                           <p className="text-gray-600">
-                            {share.recipient_email || 'Public link'}
+                            Public link
                           </p>
                           <p className="text-xs text-gray-500">
                             {share.is_revoked ? (
@@ -191,12 +185,22 @@ export const ShareModal: React.FC<ShareModalProps> = ({ recordId, onClose, onSha
                           </p>
                         </div>
                         {!share.is_revoked && (
-                          <button
-                            onClick={() => revokeShare(share.token)}
-                            className="text-danger-700 hover:text-danger-800 text-xs font-medium ml-2"
-                          >
-                            Revoke
-                          </button>
+                          <div className="flex items-center gap-2 ml-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => copyToClipboard(getShareUrl(share), share.token)}
+                              className="text-primary-700 hover:text-primary-800 text-xs font-semibold"
+                            >
+                              {copiedToken === share.token ? '✓ Copied' : 'Copy'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => revokeShare(share.token)}
+                              className="text-danger-700 hover:text-danger-800 text-xs font-medium"
+                            >
+                              Revoke
+                            </button>
+                          </div>
                         )}
                       </div>
                     ))}

@@ -70,9 +70,15 @@ function MiniSparkline({ history, color }: { history: AnalyteHistoryRecord[]; co
   const last = pts[pts.length - 1];
 
   return (
-    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} className="shrink-0 overflow-visible hidden sm:block">
-      <path d={d} fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={last[0]} cy={last[1]} r="3.2" fill={color} stroke="var(--phr-surface)" strokeWidth="1.5" />
+    <svg
+      width={w}
+      height={h}
+      viewBox={`0 0 ${w} ${h}`}
+      className="shrink-0 overflow-visible w-14 h-6 sm:w-[72px] sm:h-[28px]"
+      aria-hidden="true"
+    >
+      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={last[0]} cy={last[1]} r="3" fill={color} stroke="var(--phr-surface)" strokeWidth="1.5" />
     </svg>
   );
 }
@@ -201,13 +207,13 @@ export default function AnalyteHistoryCard({ analyte, forceExpand = false }: { a
         {/* Visual Horizontal Reference Range Bar (DB-driven only) */}
         {parsedRange && markerPct !== null && rangeGradient && (
           <div className="pt-0.5">
-            <div className="relative h-1.5 rounded-full" style={{ background: rangeGradient }}>
+            <div className="relative h-[3px] rounded-full" style={{ background: rangeGradient }}>
               <span
-                className="absolute top-1/2 w-3.5 h-3.5 rounded-full -translate-x-1/2 -translate-y-1/2 shadow-sm transition-all duration-300"
+                className="absolute top-1/2 w-3 h-3 rounded-full -translate-x-1/2 -translate-y-1/2 shadow-sm transition-all duration-300"
                 style={{
                   left: `${markerPct}%`,
                   backgroundColor: 'var(--phr-surface)',
-                  border: `3px solid ${statusStyle.dot}`,
+                  border: `2.5px solid ${statusStyle.dot}`,
                 }}
               />
             </div>

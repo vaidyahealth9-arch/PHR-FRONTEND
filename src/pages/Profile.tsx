@@ -357,11 +357,11 @@ export default function Profile() {
       {/* Family Network */}
       <section className="space-y-4">
         <div className="flex items-center justify-between px-1">
-          <h3 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-3">
+          <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-3">
             <Users className="text-primary-700" size={20} />
             Family Members
           </h3>
-          <span className="px-3 py-1 bg-primary-50 text-primary-700 text-[10px] font-black uppercase tracking-widest rounded-lg">
+          <span className="px-3 py-1 bg-primary-50 text-primary-700 text-[10px] font-bold uppercase tracking-widest rounded-lg">
             {familyProfiles.length + 1} Profiles
           </span>
         </div>
@@ -369,12 +369,12 @@ export default function Profile() {
         <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-soft overflow-hidden">
           {/* Active Profile Selector */}
           <div className="p-6 border-b border-slate-50 bg-slate-50/30">
-            <label className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2.5 block ml-1">Viewing Records For</label>
+            <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em] mb-2.5 block ml-1">Viewing Records For</label>
             <div className="relative">
               <select
                 value={activeProfileId || ''}
                 onChange={(e) => setActiveProfileId(e.target.value)}
-                className="w-full bg-white border border-slate-100 rounded-2xl px-5 py-3.5 text-xs font-black text-slate-900 shadow-sm focus:ring-2 focus:ring-primary-500 appearance-none uppercase tracking-wider"
+                className="w-full bg-white border border-slate-100 rounded-2xl px-5 py-3.5 text-xs font-bold text-slate-900 shadow-sm focus:ring-2 focus:ring-primary-500 appearance-none uppercase tracking-wider"
               >
                 {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -403,19 +403,19 @@ export default function Profile() {
                     {activeProfileId === p.id ? <Check size={20} strokeWidth={3} /> : <User size={20} strokeWidth={2.5} />}
                   </div>
                   <div className="min-w-0">
-                    <p className={`text-sm font-black uppercase tracking-tight truncate ${activeProfileId === p.id ? 'text-primary-700' : 'text-slate-900'}`}>
+                    <p className={`text-sm font-bold uppercase tracking-tight truncate ${activeProfileId === p.id ? 'text-primary-700' : 'text-slate-900'}`}>
                       {p.full_name}
                     </p>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{p.relationship}</span>
+                      <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">{p.relationship}</span>
                       {p.blood_group && (
                         <>
                           <div className="w-1 h-1 bg-slate-200 rounded-full" />
-                          <span className="text-[10px] font-black text-primary-500 uppercase tracking-widest">{p.blood_group}</span>
+                          <span className="text-[10px] font-semibold text-primary-500 uppercase tracking-widest">{p.blood_group}</span>
                         </>
                       )}
                       {activeProfileId === p.id && (
-                        <span className="px-2 py-0.5 bg-success-50 text-success-700 text-[9px] font-black uppercase tracking-widest rounded-md">Active</span>
+                        <span className="px-2 py-0.5 bg-success-50 text-success-700 text-[9px] font-bold uppercase tracking-widest rounded-md">Active</span>
                       )}
                     </div>
                   </div>
@@ -444,7 +444,7 @@ export default function Profile() {
 
             <button
               onClick={() => setShowAddFamily(true)}
-              className="w-full flex items-center justify-center gap-3 p-6 text-primary-700 hover:bg-primary-50/50 transition-all font-black text-[11px] uppercase tracking-[0.2em]"
+              className="w-full flex items-center justify-center gap-3 p-6 text-primary-700 hover:bg-primary-50/50 transition-all font-bold text-[11px] uppercase tracking-[0.2em]"
             >
               <Plus size={18} strokeWidth={3} />
               Add Family Member
@@ -455,7 +455,7 @@ export default function Profile() {
 
       {/* Dynamic Access Code Section */}
       <section className="space-y-4">
-        <h3 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-3 px-1">
+        <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-3 px-1">
           <Activity className="text-primary-700" size={20} />
           Lab Share Consent
         </h3>
@@ -466,8 +466,8 @@ export default function Profile() {
           
           {accessCode ? (
             <div className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-5 flex flex-col items-center justify-center space-y-2">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Your One-Time Code</span>
-              <span className="text-3xl font-mono font-black tracking-widest text-primary-700 select-all uppercase">
+              <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-[0.2em]">Your One-Time Code</span>
+              <span className="text-2xl font-mono font-bold tracking-widest text-primary-700 select-all uppercase">
                 {accessCode}
               </span>
               <span className="text-[10px] text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded-full flex items-center gap-1.5 mt-2">
@@ -479,7 +479,7 @@ export default function Profile() {
             <button
               onClick={handleGenerateAccessCode}
               disabled={generatingCode}
-              className="w-full py-4 bg-gradient-to-r from-primary-700 to-primary-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest hover:shadow-lg disabled:opacity-50 transition-all active:scale-[0.98] shadow-soft"
+              className="w-full py-4 bg-gradient-to-r from-primary-700 to-primary-900 text-white rounded-2xl font-bold text-xs uppercase tracking-widest hover:shadow-lg disabled:opacity-50 transition-all active:scale-[0.98] shadow-soft"
             >
               {generatingCode ? (
                 <span className="flex items-center justify-center gap-2">
@@ -493,7 +493,7 @@ export default function Profile() {
 
       {/* Account Information */}
       <section className="space-y-4">
-        <h3 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-3 px-1">
+        <h3 className="text-base font-bold text-slate-900 tracking-tight flex items-center gap-3 px-1">
           <Activity className="text-primary-700" size={20} />
           Account Details
         </h3>
@@ -503,7 +503,7 @@ export default function Profile() {
               <Mail size={18} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Email Address</p>
+              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-0.5">Email Address</p>
               <p className="text-xs font-bold text-slate-900 truncate">{userProfile?.contact_email || 'Not set'}</p>
             </div>
           </div>
@@ -512,7 +512,7 @@ export default function Profile() {
               <Phone size={18} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Phone Number</p>
+              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-0.5">Phone Number</p>
               <p className="text-xs font-bold text-slate-900 truncate">{userProfile?.contact_phone || 'Not set'}</p>
             </div>
           </div>
@@ -521,7 +521,7 @@ export default function Profile() {
               <Droplets size={18} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Blood Group</p>
+              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-0.5">Blood Group</p>
               <p className="text-xs font-bold text-slate-900 truncate">{userProfile?.blood_group || 'Not set'}</p>
             </div>
           </div>
@@ -530,7 +530,7 @@ export default function Profile() {
               <MapPin size={18} />
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-0.5">Address</p>
+              <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest mb-0.5">Address</p>
               <p className="text-xs font-bold text-slate-900 truncate">
                 {userProfile?.city ? `${userProfile.city}${userProfile.country ? ', ' + userProfile.country : ''}` : 'Not set'}
               </p>
@@ -550,7 +550,7 @@ export default function Profile() {
               className="max-h-[90vh] w-full max-w-sm flex flex-col rounded-[2.5rem] bg-white shadow-premium relative overflow-hidden"
             >
               <div className="sticky top-0 z-10 flex items-center justify-between p-6 bg-white/90 backdrop-blur-md border-b border-slate-50 shrink-0">
-                <h4 className="text-base font-black text-slate-900">Edit Profile</h4>
+                <h4 className="text-base font-bold text-slate-900">Edit Profile</h4>
                 <button 
                   onClick={() => setShowEditUser(false)}
                   className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 active:scale-90 transition-all"
@@ -562,7 +562,7 @@ export default function Profile() {
               <div className="overflow-y-auto flex-1 p-6 space-y-5">
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">First Name</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">First Name</label>
                     <input
                       value={editForm.first_name}
                       onChange={(e) => setEditForm((p) => ({ ...p, first_name: e.target.value }))}
@@ -571,7 +571,7 @@ export default function Profile() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Last Name</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Last Name</label>
                     <input
                       value={editForm.last_name}
                       onChange={(e) => setEditForm((p) => ({ ...p, last_name: e.target.value }))}
@@ -582,7 +582,7 @@ export default function Profile() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Email Address</label>
                   <input
                     type="email"
                     value={editForm.contact_email}
@@ -594,7 +594,7 @@ export default function Profile() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Date of Birth</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Date of Birth</label>
                     <input
                       type="date"
                       value={editForm.date_of_birth}
@@ -603,7 +603,7 @@ export default function Profile() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Gender</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Gender</label>
                     <select
                       value={editForm.gender}
                       onChange={(e) => setEditForm((p) => ({ ...p, gender: e.target.value }))}
@@ -618,7 +618,7 @@ export default function Profile() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Blood Group</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Blood Group</label>
                   <select
                      value={editForm.blood_group}
                      onChange={(e) => setEditForm((p) => ({ ...p, blood_group: e.target.value }))}
@@ -631,7 +631,7 @@ export default function Profile() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">City</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">City</label>
                   <input
                     value={editForm.city}
                     onChange={(e) => setEditForm((p) => ({ ...p, city: e.target.value }))}
@@ -642,7 +642,7 @@ export default function Profile() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">State</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">State</label>
                     <input
                       value={editForm.state}
                       onChange={(e) => setEditForm((p) => ({ ...p, state: e.target.value }))}
@@ -651,7 +651,7 @@ export default function Profile() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Country</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Country</label>
                     <input
                       value={editForm.country}
                       onChange={(e) => setEditForm((p) => ({ ...p, country: e.target.value }))}
@@ -666,7 +666,7 @@ export default function Profile() {
                 <button
                   onClick={handleSaveUser}
                   disabled={savingUser}
-                  className="w-full btn btn-primary btn-md rounded-2xl shadow-premium py-4 text-[11px] font-black uppercase tracking-[0.2em] active:scale-95 transition-all"
+                  className="w-full btn btn-primary btn-md rounded-2xl shadow-premium py-4 text-[11px] font-bold uppercase tracking-[0.2em] active:scale-95 transition-all"
                 >
                   {savingUser ? <Loader2 size={18} className="animate-spin" /> : 'Save Profile'}
                 </button>
@@ -690,7 +690,7 @@ export default function Profile() {
                 <div className="absolute top-0 right-0 w-24 h-24 bg-white/10 rounded-full blur-2xl -mr-12 -mt-12" />
                 <div className="relative flex items-center justify-between">
                   <div>
-                    <h4 className="text-base font-black uppercase tracking-tight">Add Family Member</h4>
+                    <h4 className="text-base font-bold uppercase tracking-tight">Add Family Member</h4>
                     <p className="text-primary-100 text-[10px] font-semibold mt-0.5">Track health records together</p>
                   </div>
                   <button 
@@ -704,7 +704,7 @@ export default function Profile() {
 
               <div className="overflow-y-auto flex-1 p-6 space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Full Name</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Full Name</label>
                   <input
                     value={newFamilyMember.full_name}
                     onChange={(e) => setNewFamilyMember((p) => ({ ...p, full_name: e.target.value }))}
@@ -714,7 +714,7 @@ export default function Profile() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Relationship</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Relationship</label>
                   <select
                     value={newFamilyMember.relationship}
                     onChange={(e) => setNewFamilyMember((p) => ({ ...p, relationship: e.target.value }))}
@@ -728,7 +728,7 @@ export default function Profile() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Date of Birth</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Date of Birth</label>
                     <input
                       type="date"
                       value={newFamilyMember.date_of_birth}
@@ -737,7 +737,7 @@ export default function Profile() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Blood Group</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Blood Group</label>
                     <select
                       value={newFamilyMember.blood_group}
                       onChange={(e) => setNewFamilyMember((p) => ({ ...p, blood_group: e.target.value }))}
@@ -751,7 +751,7 @@ export default function Profile() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Gender</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Gender</label>
                   <select
                     value={newFamilyMember.gender}
                     onChange={(e) => setNewFamilyMember((p) => ({ ...p, gender: e.target.value }))}
@@ -769,7 +769,7 @@ export default function Profile() {
                 <button
                   onClick={handleAddFamilyMember}
                   disabled={createProfile.isPending}
-                  className="w-full btn btn-primary btn-md rounded-2xl shadow-premium py-4 text-[11px] font-black uppercase tracking-[0.2em] active:scale-95 transition-all"
+                  className="w-full btn btn-primary btn-md rounded-2xl shadow-premium py-4 text-[11px] font-bold uppercase tracking-[0.2em] active:scale-95 transition-all"
                 >
                   {createProfile.isPending ? <Loader2 size={18} className="animate-spin" /> : (
                     <><Plus size={16} strokeWidth={3} /> Add Member</>
@@ -792,7 +792,7 @@ export default function Profile() {
               className="max-h-[90vh] w-full max-w-sm flex flex-col rounded-[2.5rem] bg-white shadow-premium relative overflow-hidden"
             >
               <div className="sticky top-0 z-10 flex items-center justify-between p-6 bg-white/90 backdrop-blur-md border-b border-slate-50 shrink-0">
-                <h4 className="text-base font-black text-slate-900">Edit Family Member</h4>
+                <h4 className="text-base font-bold text-slate-900">Edit Family Member</h4>
                 <button 
                   onClick={() => setEditingFamilyMember(null)}
                   className="w-10 h-10 bg-slate-50 rounded-xl flex items-center justify-center text-slate-400 active:scale-90 transition-all"
@@ -803,7 +803,7 @@ export default function Profile() {
 
               <div className="overflow-y-auto flex-1 p-6 space-y-4">
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Full Name</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Full Name</label>
                   <input
                     value={editingFamilyMember.full_name}
                     onChange={(e) => setEditingFamilyMember((p: any) => ({ ...p, full_name: e.target.value }))}
@@ -812,7 +812,7 @@ export default function Profile() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Relationship</label>
+                  <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Relationship</label>
                   <select
                     value={editingFamilyMember.relationship}
                     onChange={(e) => setEditingFamilyMember((p: any) => ({ ...p, relationship: e.target.value }))}
@@ -826,7 +826,7 @@ export default function Profile() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Blood Group</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Blood Group</label>
                     <select
                       value={editingFamilyMember.blood_group || ''}
                       onChange={(e) => setEditingFamilyMember((p: any) => ({ ...p, blood_group: e.target.value }))}
@@ -838,7 +838,7 @@ export default function Profile() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Gender</label>
+                    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest ml-1">Gender</label>
                     <select
                       value={editingFamilyMember.gender || ''}
                       onChange={(e) => setEditingFamilyMember((p: any) => ({ ...p, gender: e.target.value }))}
@@ -856,7 +856,7 @@ export default function Profile() {
               <div className="sticky bottom-0 z-10 p-6 bg-white/90 backdrop-blur-md border-t border-slate-50 shrink-0 rounded-b-[2.5rem]">
                 <button
                   onClick={handleEditFamilyMember}
-                  className="w-full btn btn-primary btn-md rounded-2xl shadow-premium py-4 text-[11px] font-black uppercase tracking-[0.2em] active:scale-95 transition-all"
+                  className="w-full btn btn-primary btn-md rounded-2xl shadow-premium py-4 text-[11px] font-bold uppercase tracking-[0.2em] active:scale-95 transition-all"
                 >
                   Save Changes
                 </button>
@@ -884,7 +884,7 @@ export default function Profile() {
                       <AlertCircle size={22} strokeWidth={2.5} />
                     </div>
                     <div>
-                      <h4 className="text-base font-black uppercase tracking-tight">Confirm Delete</h4>
+                      <h4 className="text-base font-bold uppercase tracking-tight">Confirm Delete</h4>
                       <p className="text-rose-100 text-[10px] font-semibold mt-0.5">This action cannot be undone</p>
                     </div>
                   </div>
@@ -909,7 +909,7 @@ export default function Profile() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => setProfileToDelete(null)}
-                    className="flex-1 py-3.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-black uppercase tracking-[0.2em] rounded-2xl border border-slate-100 transition-all active:scale-95"
+                    className="flex-1 py-3.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold uppercase tracking-[0.2em] rounded-2xl border border-slate-100 transition-all active:scale-95"
                   >
                     Cancel
                   </button>
@@ -919,7 +919,7 @@ export default function Profile() {
                       setProfileToDelete(null);
                       await executeDeleteFamilyMember(idToDelete);
                     }}
-                    className="flex-1 py-3.5 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-black uppercase tracking-[0.2em] rounded-2xl shadow-soft transition-all active:scale-95 flex items-center justify-center gap-2"
+                    className="flex-1 py-3.5 bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold uppercase tracking-[0.2em] rounded-2xl shadow-soft transition-all active:scale-95 flex items-center justify-center gap-2"
                   >
                     <Trash2 size={14} />
                     Delete

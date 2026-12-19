@@ -85,10 +85,12 @@ export default function Notifications() {
   const liveNotifications = useMemo<LiveNotification[]>(() => {
     const recordNotifications = (recordsQuery.data?.items || []).slice(0, 12).map((record: any) => {
       const testTitle = (record.test_names || []).join(', ') || 'Medical report';
+      const rawLabName = (record.lab_name || '').trim();
+      const labName = !rawLabName || rawLabName === 'LIMS Laboratory' ? 'Lab' : rawLabName;
       return {
         id: `record-${record.order_id}`,
         title: 'New report synced',
-        desc: `${testTitle} from ${record.lab_name || 'Lab'} is now available.`,
+        desc: `${testTitle} from ${labName} is now available.`,
         createdAt: new Date(record.date),
         channel: 'push' as const,
         icon: FileText,
@@ -147,7 +149,7 @@ export default function Notifications() {
       <header className="flex items-center gap-3">
         <BackButton />
         <div>
-          <h1 className="text-xl sm:text-2xl font-lexend font-extrabold text-slate-900 leading-none">Notifications</h1>
+          <h1 className="text-lg sm:text-xl font-lexend font-bold text-slate-900 leading-none">Notifications</h1>
           <p className="text-xs font-semibold text-slate-500 mt-1">Live activity stream</p>
         </div>
       </header>
@@ -198,7 +200,7 @@ export default function Notifications() {
               </div>
               <div className="flex-1 space-y-1">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-lexend font-extrabold text-slate-900 group-hover:text-primary-700 transition-colors">
+                  <h4 className="text-sm font-lexend font-semibold text-slate-900 group-hover:text-primary-700 transition-colors">
                     {notif.title}
                   </h4>
                   <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">{formatRelativeTime(notif.createdAt)}</span>
@@ -216,7 +218,7 @@ export default function Notifications() {
       {hasNotifications && (
         <div className="p-8 border border-dashed border-slate-200 rounded-[2rem] text-center space-y-2">
           <Bell size={24} className="mx-auto text-slate-200" />
-          <p className="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">
+          <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
             Live notifications update automatically
           </p>
         </div>

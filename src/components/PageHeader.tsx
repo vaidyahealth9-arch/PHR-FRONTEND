@@ -32,7 +32,7 @@ export default function PageHeader({ icon, title, subtitle, stats, action, child
           </div>
           <div className="min-w-0">
             <h1
-              className="text-lg sm:text-xl font-extrabold tracking-tight truncate leading-tight"
+              className="text-base sm:text-lg font-bold tracking-tight truncate leading-tight"
               style={{ color: 'var(--phr-text)' }}
             >
               {title}
@@ -60,13 +60,13 @@ export default function PageHeader({ icon, title, subtitle, stats, action, child
               style={{ backgroundColor: 'var(--phr-surface)', borderColor: 'var(--phr-border)' }}
             >
               <p
-                className="text-[9.5px] font-bold uppercase tracking-wider truncate"
+                className="text-[9.5px] font-semibold uppercase tracking-wider truncate"
                 style={{ color: 'var(--phr-text-muted)' }}
               >
                 {stat.label}
               </p>
               <p
-                className="font-lexend text-[15px] sm:text-base font-extrabold tabular-nums truncate mt-0.5"
+                className="font-lexend text-sm sm:text-[15px] font-bold tabular-nums truncate mt-0.5"
                 style={{ color: 'var(--phr-text)' }}
                 title={stat.value}
               >

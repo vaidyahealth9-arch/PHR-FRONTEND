@@ -312,13 +312,12 @@ export default function Records() {
               const isLims = item.metadata?.source === 'lims';
               const isOpening = openingReportId === item.order_id;
               const isFinal = ['completed', 'finished', 'final', 'approved'].includes(item.status?.toLowerCase());
-              const src = (item.metadata?.source as string) || 'upload';
-              const badgeStyle =
-                src === 'lims'
-                  ? { label: 'LIMS', bg: 'var(--phr-brand-soft)', fg: 'var(--phr-brand-ink)' }
-                  : src === 'manual'
-                  ? { label: 'Manual', bg: 'var(--phr-warn-soft)', fg: 'var(--phr-warn-ink)' }
-                  : { label: 'Upload', bg: 'var(--phr-surface-subtle)', fg: 'var(--phr-text-secondary)' };
+              const rawLabName = (item.lab_name || '').trim();
+              const labDisplayName = !rawLabName || rawLabName === 'LIMS Laboratory' ? 'Lab' : rawLabName;
+              const recordTypeLabel = (item.metadata?.record_type || 'lab_report').replace(/_/g, ' ');
+              const sourceTooltip = isLims
+                ? `Fetched from Vaidya Health LIMS lab - ${labDisplayName}`
+                : `Uploaded ${recordTypeLabel}${rawLabName ? ` - ${rawLabName}` : ''}`;
 
               return (
                 <div
@@ -328,10 +327,10 @@ export default function Records() {
                 >
                   <Link
                     to={`/records/view/${item.order_id}`}
-                    className="flex items-center gap-3 p-3.5 group"
+                    className="flex items-start gap-3 p-3.5 group"
                   >
                     <div
-                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
                       style={{
                         backgroundColor: isLims ? 'var(--phr-brand-soft)' : 'var(--phr-surface-subtle)',
                         color: isLims ? 'var(--phr-brand-ink)' : 'var(--phr-text-secondary)',
@@ -340,17 +339,36 @@ export default function Records() {
                       <FileText size={17} strokeWidth={2.2} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 mb-0.5 min-w-0">
-                        <p className="font-bold text-[13px] truncate leading-tight" style={{ color: 'var(--phr-text)' }}>
+                      <div className="flex items-start justify-between gap-2 mb-0.5 min-w-0">
+                        <p className="font-bold text-[13px] truncate leading-tight pt-0.5" style={{ color: 'var(--phr-text)' }}>
                           {(item.test_names || []).join(', ') || item.display_id || 'Health Document'}
                         </p>
-                        <span
-                          className="shrink-0 px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider"
-                          style={{ backgroundColor: badgeStyle.bg, color: badgeStyle.fg }}
-                        >
-                          {badgeStyle.label}
-                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span
+                            title={sourceTooltip}
+                            aria-label={sourceTooltip}
+                            className="w-6 h-6 rounded-lg border flex items-center justify-center shrink-0"
+                            style={
+                              isLims
+                                ? { backgroundColor: 'var(--phr-brand-soft)', borderColor: 'var(--phr-border)', color: 'var(--phr-brand-ink)' }
+                                : { backgroundColor: 'var(--phr-surface-subtle)', borderColor: 'var(--phr-border)', color: 'var(--phr-text-secondary)' }
+                            }
+                          >
+                            {isLims ? (
+                              <span className="text-[11px] font-black leading-none">V</span>
+                            ) : (
+                              <Upload size={12} strokeWidth={2.3} />
+                            )}
+                          </span>
+                          <ChevronRight size={15} style={{ color: 'var(--phr-text-muted)' }} className="shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                        </div>
                       </div>
+                      {(isLims || rawLabName) && (
+                        <div className="flex items-center gap-1.5 text-[11px] font-medium truncate mb-0.5" style={{ color: 'var(--phr-text-secondary)' }}>
+                          <Building2 size={11} className="shrink-0 opacity-75" />
+                          <span className="truncate">{labDisplayName}</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-1.5 text-[10.5px] font-medium truncate" style={{ color: 'var(--phr-text-muted)' }}>
                         <Clock size={10} />
                         <span>{new Date(item.date).toLocaleDateString('en-IN')}</span>
@@ -365,7 +383,6 @@ export default function Records() {
                         </span>
                       </div>
                     </div>
-                    <ChevronRight size={15} style={{ color: 'var(--phr-text-muted)' }} className="shrink-0 group-hover:translate-x-0.5 transition-transform" />
                   </Link>
 
                   {isLims && (

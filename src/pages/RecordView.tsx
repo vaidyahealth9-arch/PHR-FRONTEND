@@ -18,6 +18,7 @@ import { recordsApi, limsApi } from '../api/client';
 import { useDeleteRecord } from '../hooks/useApi';
 import { useActiveProfile } from '../context/ProfileContext';
 import { downloadFile, extractFilenameFromDisposition } from '../utils/download';
+import { groupAnalytesByTest } from '../utils/analyteGrouping';
 import BackButton from '../components/BackButton';
 import { ShareModal } from '../components/ShareModal';
 import { ReportSummary } from '../components/ReportSummary';
@@ -191,21 +192,7 @@ export default function RecordView() {
 
   const { order_details, analytes } = record;
   const isLimsRecord = order_details.metadata?.source === 'lims';
-
-  const groupedAnalytes: Array<{ testName: string; items: Array<{ analyte: Analyte; flatIdx: number }> }> = [];
-  const groupIndexMap = new Map<string, number>();
-  analytes.forEach((analyte, flatIdx) => {
-    const key = (analyte.test_name || '').trim() || 'Other Parameters';
-    const existingIdx = groupIndexMap.get(key);
-    if (existingIdx === undefined) {
-      groupIndexMap.set(key, groupedAnalytes.length);
-      groupedAnalytes.push({ testName: key, items: [{ analyte, flatIdx }] });
-    } else {
-      groupedAnalytes[existingIdx].items.push({ analyte, flatIdx });
-    }
-  });
-  const namedGroupCount = groupedAnalytes.filter((g) => g.testName !== 'Other Parameters').length;
-  const showTestGroups = namedGroupCount >= 2;
+  const { groups: groupedAnalytes, showTestGroups } = groupAnalytesByTest(analytes);
 
   return (
     <div className="w-full py-4 pb-6 space-y-5 font-inter">
@@ -328,7 +315,7 @@ export default function RecordView() {
         </div>
 
         <div className="space-y-5">
-          {(showTestGroups ? groupedAnalytes : [{ testName: '', items: analytes.map((analyte, flatIdx) => ({ analyte, flatIdx })) }]).map((group, gIdx) => (
+          {groupedAnalytes.map((group, gIdx) => (
             <div key={group.testName || `group-${gIdx}`} className="space-y-3">
               {showTestGroups && (
                 <div className="flex items-center justify-between px-1 pt-1">
@@ -340,7 +327,7 @@ export default function RecordView() {
                   </span>
                 </div>
               )}
-              {group.items.map(({ analyte, flatIdx }) => {
+              {group.items.map(({ item: analyte, flatIdx }) => {
                 const isExpanded = !!expandedRows[flatIdx];
                 return (
                   <div

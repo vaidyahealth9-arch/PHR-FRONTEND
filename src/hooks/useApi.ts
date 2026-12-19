@@ -125,13 +125,32 @@ export function useUploadRecord() {
   });
 }
 
+export function useReuploadRecordFile() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ recordId, formData }: { recordId: string; formData: FormData }) =>
+      recordsApi.reuploadFile(recordId, formData),
+    onSuccess: (_, { recordId }) => {
+      queryClient.invalidateQueries({ queryKey: ['records', recordId] });
+      queryClient.invalidateQueries({ queryKey: ['records'] });
+    },
+  });
+}
+
 // OCR hooks
 export function useExtractOCR() {
   const queryClient = useQueryClient();
   
   return useMutation({
-    mutationFn: (recordId: string) => ocrApi.extract(recordId),
-    onSuccess: (_, recordId) => {
+    mutationFn: (arg: string | { recordId: string; enhanced?: boolean }) => {
+      if (typeof arg === 'string') {
+        return ocrApi.extract(arg);
+      }
+      return ocrApi.extract(arg.recordId, false, Boolean(arg.enhanced));
+    },
+    onSuccess: (_, arg) => {
+      const recordId = typeof arg === 'string' ? arg : arg.recordId;
       queryClient.invalidateQueries({ queryKey: ['records', recordId] });
     },
   });
