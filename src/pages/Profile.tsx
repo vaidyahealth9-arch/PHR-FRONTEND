@@ -22,7 +22,6 @@ import { useCreateProfile, useProfiles, useRecords } from '../hooks/useApi';
 import { authApi, profilesApi } from '../api/client';
 import { useActiveProfile } from '../context/ProfileContext';
 import PageHeader from '../components/PageHeader';
-import { AbhaCard } from '../components/AbhaCard';
 
 interface UserProfile {
   id: number;
@@ -45,7 +44,7 @@ interface UserProfile {
 }
 
 const BLOOD_GROUPS = ['', 'A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
-const RELATIONSHIPS = ['parent', 'spouse', 'child', 'sibling', 'other'];
+const RELATIONSHIPS = ['spouse', 'child', 'father', 'mother', 'parent', 'sibling', 'other'];
 
 export default function Profile() {
   const { profiles, activeProfileId, setActiveProfileId } = useActiveProfile();
@@ -491,9 +490,6 @@ export default function Profile() {
           )}
         </div>
       </section>
-
-      {/* ABHA / ABDM Health ID */}
-      <AbhaCard profileId={activeProfileId} />
 
       {/* Account Information */}
       <section className="space-y-4">

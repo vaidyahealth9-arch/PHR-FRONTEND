@@ -16,62 +16,68 @@ interface PageHeaderProps {
 }
 
 /**
- * Unified gradient header card used across Dashboard, Records, Billing, SmartTrack.
- * Maintains consistent gradient, icon size, radius, and stats grid styling.
+ * Light, airy unified page header backed by semantic theme variables.
+ * Keeps Records, Billing, and Profile consistent with Dashboard and SmartTrack.
  */
 export default function PageHeader({ icon, title, subtitle, stats, action, children }: PageHeaderProps) {
   return (
-    <div className="bg-gradient-to-br from-primary-800 via-primary-700 to-success-700 rounded-2xl sm:rounded-[1.75rem] shadow-premium p-4 sm:p-5 text-white relative overflow-hidden border border-white/10">
-      {/* Decorative blob */}
-      <div className="absolute top-0 right-0 w-28 h-28 bg-white/10 rounded-full blur-3xl -mr-14 -mt-14 pointer-events-none" />
-
-      <div className="relative space-y-3">
-        {/* Title row */}
-        <div className="flex items-center gap-2.5">
-          <div className="w-9 h-9 sm:w-10 sm:h-10 bg-white/20 backdrop-blur-md rounded-xl flex items-center justify-center border border-white/30 shadow-soft flex-shrink-0 text-white">
+    <div className="space-y-3 px-0.5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <div
+            className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+            style={{ backgroundColor: 'var(--phr-brand-soft)', color: 'var(--phr-brand-ink)' }}
+          >
             {icon}
           </div>
-          <div className="min-w-0 flex-1">
-            <h1 className="text-lg sm:text-[1.4rem] font-black tracking-tight truncate leading-tight">
+          <div className="min-w-0">
+            <h1
+              className="text-lg sm:text-xl font-extrabold tracking-tight truncate leading-tight"
+              style={{ color: 'var(--phr-text)' }}
+            >
               {title}
             </h1>
             {subtitle && (
-              <p className="text-primary-100 text-[10px] sm:text-xs font-medium mt-0.5 truncate">{subtitle}</p>
+              <p className="text-[11px] sm:text-xs font-medium mt-0.5 truncate" style={{ color: 'var(--phr-text-muted)' }}>
+                {subtitle}
+              </p>
             )}
           </div>
-          {action && <div className="shrink-0">{action}</div>}
         </div>
-
-        {/* Stats grid */}
-        {stats && stats.length > 0 && (
-          <div className={`grid gap-1.5 sm:gap-2.5 grid-cols-${Math.min(stats.length, 3)}`}>
-            {stats.map((stat, i) => {
-              const val = stat.value || '';
-              const fontSizeClass = val.length > 10 
-                ? 'text-[9px] sm:text-[10px]' 
-                : val.length > 6 
-                  ? 'text-[10px] sm:text-xs' 
-                  : 'text-lg sm:text-xl';
-
-              return (
-                <div
-                  key={i}
-                  className="bg-white/12 backdrop-blur-md rounded-xl sm:rounded-2xl p-2 sm:p-3 border border-white/20 text-center min-w-0 flex flex-col justify-between"
-                >
-                  <div className="h-6 sm:h-8 flex items-end justify-center min-w-0 pb-0.5">
-                    <p className={`${fontSizeClass} font-black tracking-tight leading-none truncate w-full`} title={val}>
-                      {val}
-                    </p>
-                  </div>
-                  <p className="text-[9px] sm:text-[11px] font-medium text-primary-100 mt-0.5 opacity-90 truncate w-full">{stat.label}</p>
-                </div>
-              );
-            })}
-          </div>
-        )}
-
-        {children}
+        {action && <div className="shrink-0">{action}</div>}
       </div>
+
+      {stats && stats.length > 0 && (
+        <div
+          className={`grid gap-2 ${
+            stats.length === 1 ? 'grid-cols-1' : stats.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
+          }`}
+        >
+          {stats.map((stat, i) => (
+            <div
+              key={i}
+              className="rounded-xl border px-2.5 py-2 min-w-0"
+              style={{ backgroundColor: 'var(--phr-surface)', borderColor: 'var(--phr-border)' }}
+            >
+              <p
+                className="text-[9.5px] font-bold uppercase tracking-wider truncate"
+                style={{ color: 'var(--phr-text-muted)' }}
+              >
+                {stat.label}
+              </p>
+              <p
+                className="font-lexend text-[15px] sm:text-base font-extrabold tabular-nums truncate mt-0.5"
+                style={{ color: 'var(--phr-text)' }}
+                title={stat.value}
+              >
+                {stat.value}
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {children}
     </div>
   );
 }

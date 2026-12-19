@@ -339,28 +339,6 @@ export const ocrApi = {
   getAnalyteHistory: (profileId?: string) => apiClient.get('/api/v1/linked/lims/analyte-history', { params: profileId ? { profile_id: profileId } : undefined }),
 };
 
-export const abhaApi = {
-  getProfile: (profileId: string | number) =>
-    apiClient.get(`/api/v1/abha/profile/${profileId}`),
-  link: (payload: { profile_id: number; abha_address: string; abha_number?: string }) =>
-    apiClient.post('/api/v1/abha/link', payload),
-  unlink: (profileId: string | number) =>
-    apiClient.delete(`/api/v1/abha/link/${profileId}`),
-  listConsents: (profileId: string | number) =>
-    apiClient.get(`/api/v1/abha/consents/${profileId}`),
-  createConsent: (payload: {
-    profile_id: number;
-    hiu_name: string;
-    purpose?: string;
-    hi_types?: string[];
-    date_from: string;
-    date_to: string;
-    duration_hours?: number;
-  }) => apiClient.post('/api/v1/abha/consents', payload),
-  revokeConsent: (consentId: number) =>
-    apiClient.post(`/api/v1/abha/consents/${consentId}/revoke`),
-};
-
 export const checkinApi = {
   getLabInfo: (orgId: number) =>
     apiClient.get('/api/v1/checkin/lab-info', { params: { org_id: orgId } }),

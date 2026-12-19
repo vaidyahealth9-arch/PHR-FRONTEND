@@ -154,14 +154,14 @@ export const TermsModal: React.FC<TermsModalProps> = ({ onClose }) => {
             </p>
           </section>
 
-          {/* 10. Future-proof for ABHA Integration */}
+          {/* 10. Third-Party Lab Integrations */}
           <section className="space-y-2">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Shield className="w-4 h-4 text-primary-600" />
-              10. Future-proof for ABHA Integration
+              10. Third-Party Lab Integrations
             </h3>
             <p className="text-xs text-slate-600 leading-relaxed pl-6">
-              If you choose to link your ABHA account in the future, data exchange will occur only after obtaining your explicit consent in accordance with the Ayushman Bharat Digital Mission (ABDM) framework.
+              Data exchange with participating diagnostic laboratories occurs only with your explicit consent and in accordance with applicable privacy standards.
             </p>
           </section>
 

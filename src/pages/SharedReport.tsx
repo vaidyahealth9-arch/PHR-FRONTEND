@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { FileText, ShieldCheck, Clock, Building2, User, Loader2, AlertCircle } from 'lucide-react';
-import axios from 'axios';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || '';
+import apiClient from '../api/client';
 
 interface SharedReportPayload {
   record: {
@@ -41,8 +39,8 @@ export default function SharedReport() {
     if (!token) return;
     let active = true;
     setLoading(true);
-    axios
-      .get<SharedReportPayload>(`${API_BASE_URL}/api/v1/share/${encodeURIComponent(token)}`, {
+    apiClient
+      .get<SharedReportPayload>(`/api/v1/share/${encodeURIComponent(token)}`, {
         timeout: 15000,
       })
       .then((res) => {

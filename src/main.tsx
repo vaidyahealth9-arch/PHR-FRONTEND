@@ -5,27 +5,16 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import App from './App';
 import { ProfileProvider } from './context/ProfileContext';
 import { applyThemeFromSettings, loadAppSettings, SETTINGS_CHANGED_EVENT, SETTINGS_STORAGE_KEY } from './utils/settings';
+import { initStorage } from './utils/storage';
 import './index.css';
 
-if ('serviceWorker' in navigator) {
-  if (import.meta.env.DEV) {
-    navigator.serviceWorker.getRegistrations().then((registrations) => {
-      registrations.forEach((registration) => {
-        registration.unregister();
-      });
+// Clean up stale dev service workers; production registration is handled by vite-plugin-pwa autoUpdate.
+if ('serviceWorker' in navigator && import.meta.env.DEV) {
+  navigator.serviceWorker.getRegistrations().then((registrations) => {
+    registrations.forEach((registration) => {
+      registration.unregister();
     });
-  } else {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('/sw.js').then(
-        (registration) => {
-          console.log('SW registered:', registration);
-        },
-        (error) => {
-          console.log('SW registration failed:', error);
-        }
-      );
-    });
-  }
+  });
 }
 
 const queryClient = new QueryClient({
@@ -52,11 +41,9 @@ window.addEventListener('storage', (event) => {
 
 window.addEventListener(SETTINGS_CHANGED_EVENT, syncTheme);
 
-import { initStorage } from './utils/storage';
-
 const startApp = async () => {
   await initStorage();
-  
+
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
@@ -70,5 +57,7 @@ const startApp = async () => {
   );
 };
 
-void startApp();
+startApp().catch((err) => {
+  console.error('Failed to bootstrap PHR application:', err);
+});
 
