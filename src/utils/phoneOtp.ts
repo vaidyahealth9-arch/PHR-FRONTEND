@@ -36,7 +36,7 @@ export async function sendPhoneOtp(
 ): Promise<ConfirmationResult> {
   const { tenDigits, formattedPhone } = normalizeIndianPhone(phone);
 
-  const isLocalEnv = import.meta.env.DEV;
+  const isLocalEnv = import.meta.env.DEV || import.meta.env.VITE_ALLOW_MOCK_OTP === 'true';
 
   const useMockAuth =
     isLocalEnv &&

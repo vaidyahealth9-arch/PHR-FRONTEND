@@ -14,7 +14,23 @@ interface ProfileOption {
   full_name: string;
   relationship_type: string;
   gender?: string | null;
+  date_of_birth?: string | null;
 }
+
+const getTodayIso = () => new Date().toISOString().split('T')[0];
+
+const computeAgeFromDob = (dobStr: string): number | undefined => {
+  if (!dobStr) return undefined;
+  const dob = new Date(`${dobStr}T00:00:00`);
+  if (Number.isNaN(dob.getTime())) return undefined;
+  const today = new Date();
+  let age = today.getFullYear() - dob.getFullYear();
+  const monthDiff = today.getMonth() - dob.getMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < dob.getDate())) {
+    age -= 1;
+  }
+  return age >= 0 && age <= 120 ? age : undefined;
+};
 
 export default function CheckIn() {
   const [searchParams] = useSearchParams();
@@ -35,8 +51,10 @@ export default function CheckIn() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [gender, setGender] = useState('male');
-  const [ageYears, setAgeYears] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
   const [relationship, setRelationship] = useState('other');
+  const todayIso = getTodayIso();
+  const calculatedAge = computeAgeFromDob(dateOfBirth);
 
   const [profiles, setProfiles] = useState<ProfileOption[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<number | 'new' | null>(null);
@@ -60,7 +78,7 @@ export default function CheckIn() {
   }, [orgIdParam]);
 
   const sendOtp = async (tenDigits: string) => {
-    const isLocalEnv = import.meta.env.DEV;
+    const isLocalEnv = import.meta.env.DEV || import.meta.env.VITE_ALLOW_MOCK_OTP === 'true';
     const useMock =
       isLocalEnv &&
       (!import.meta.env.VITE_FIREBASE_API_KEY ||
@@ -132,6 +150,10 @@ export default function CheckIn() {
       setError('Please enter your first name.');
       return;
     }
+    if (!phoneExists && !dateOfBirth) {
+      setError('Please enter your date of birth.');
+      return;
+    }
     setLoading(true);
     try {
       const cred = await confirmation.confirm(otp.trim());
@@ -143,6 +165,7 @@ export default function CheckIn() {
           last_name: lastName.trim() || '',
           contact_phone: phone,
           gender,
+          date_of_birth: dateOfBirth,
           country: 'India',
         });
       }
@@ -151,14 +174,14 @@ export default function CheckIn() {
       login(tokenRes.data.access_token, tokenRes.data.refresh_token, 7);
 
       if (!phoneExists) {
-        const parsedAge = ageYears ? Number(ageYears) : undefined;
         await submitToLims(
           {
             organization_id: orgIdParam,
             first_name: firstName.trim(),
             last_name: lastName.trim() || undefined,
             gender,
-            age_years: Number.isFinite(parsedAge) ? parsedAge : undefined,
+            date_of_birth: dateOfBirth,
+            age_years: calculatedAge,
             relationship: 'self',
           },
           `${firstName.trim()} ${lastName.trim()}`.trim()
@@ -184,8 +207,19 @@ export default function CheckIn() {
     try {
       if (selectedProfileId && selectedProfileId !== 'new') {
         const chosen = profiles.find((p) => p.id === selectedProfileId);
+        const resolvedDob = chosen?.date_of_birth || dateOfBirth;
+        if (!resolvedDob) {
+          setError('Date of birth is required for check-in. Please enter it below.');
+          setLoading(false);
+          return;
+        }
         await submitToLims(
-          { organization_id: orgIdParam, profile_id: selectedProfileId },
+          {
+            organization_id: orgIdParam,
+            profile_id: selectedProfileId,
+            date_of_birth: resolvedDob,
+            age_years: computeAgeFromDob(resolvedDob),
+          },
           chosen?.full_name || 'Patient'
         );
       } else {
@@ -194,14 +228,19 @@ export default function CheckIn() {
           setLoading(false);
           return;
         }
-        const parsedAge = ageYears ? Number(ageYears) : undefined;
+        if (!dateOfBirth) {
+          setError('Please enter patient date of birth.');
+          setLoading(false);
+          return;
+        }
         await submitToLims(
           {
             organization_id: orgIdParam,
             first_name: firstName.trim(),
             last_name: lastName.trim() || undefined,
             gender,
-            age_years: Number.isFinite(parsedAge) ? parsedAge : undefined,
+            date_of_birth: dateOfBirth,
+            age_years: calculatedAge,
             relationship: relationship || 'other',
           },
           `${firstName.trim()} ${lastName.trim()}`.trim()
@@ -308,24 +347,33 @@ export default function CheckIn() {
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="number"
-                      min={0}
-                      max={120}
-                      placeholder="Age (years)"
-                      value={ageYears}
-                      onChange={(e) => setAgeYears(e.target.value)}
-                      className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
-                    />
-                    <select
-                      value={gender}
-                      onChange={(e) => setGender(e.target.value)}
-                      className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
-                    >
-                      <option value="male">Male</option>
-                      <option value="female">Female</option>
-                      <option value="other">Other</option>
-                    </select>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Date of Birth *{calculatedAge !== undefined ? ` (${calculatedAge}y)` : ''}
+                      </label>
+                      <input
+                        type="date"
+                        max={todayIso}
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                        Gender *
+                      </label>
+                      <select
+                        value={gender}
+                        onChange={(e) => setGender(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                      >
+                        <option value="male">Male</option>
+                        <option value="female">Female</option>
+                        <option value="other">Other</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
               )}
@@ -396,6 +444,27 @@ export default function CheckIn() {
                 </button>
               </div>
 
+              {selectedProfileId &&
+                selectedProfileId !== 'new' &&
+                !profiles.find((p) => p.id === selectedProfileId)?.date_of_birth && (
+                  <div className="pt-1">
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Date of Birth *{calculatedAge !== undefined ? ` (${calculatedAge}y)` : ''}
+                    </label>
+                    <input
+                      type="date"
+                      max={todayIso}
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                      required
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Required by the lab to complete check-in.
+                    </p>
+                  </div>
+                )}
+
               {selectedProfileId === 'new' && (
                 <div className="space-y-2.5 pt-1">
                   <div className="grid grid-cols-2 gap-2.5">
@@ -415,16 +484,20 @@ export default function CheckIn() {
                       className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
                     />
                   </div>
-                  <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-600 mb-1">
+                      Date of Birth *{calculatedAge !== undefined ? ` (${calculatedAge}y)` : ''}
+                    </label>
                     <input
-                      type="number"
-                      min={0}
-                      max={120}
-                      placeholder="Age"
-                      value={ageYears}
-                      onChange={(e) => setAgeYears(e.target.value)}
-                      className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+                      type="date"
+                      max={todayIso}
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                      required
                     />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
                     <select
                       value={gender}
                       onChange={(e) => setGender(e.target.value)}
