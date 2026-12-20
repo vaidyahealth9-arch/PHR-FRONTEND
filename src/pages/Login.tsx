@@ -134,7 +134,7 @@ export default function Login() {
         ? `+${digits}`
         : `+91${normalizedTenDigits}`;
 
-      const isLocalEnv = import.meta.env.DEV;
+      const isLocalEnv = import.meta.env.DEV || import.meta.env.VITE_ALLOW_MOCK_OTP === 'true';
 
       const useMockAuth = isLocalEnv && (
         !import.meta.env.VITE_FIREBASE_API_KEY ||
